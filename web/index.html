@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="J5 EV">
+<meta name="apple-mobile-web-app-title" content="J7 PHEV">
 <meta name="theme-color" content="#f4f1ea" id="themeColor">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.lang=localStorage.getItem('lang')||'en';}catch(e){document.documentElement.dataset.theme='light';}</script>
 <link rel="stylesheet" href="leaflet.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="icon" href="icon.svg">
-<title>J5 EV</title>
+<title>J7 PHEV</title>
 <style>
   :root{
     --canvas: oklch(0.972 0.006 95);
@@ -508,7 +508,7 @@
 </head>
 <body>
 <div class="appbar" id="appbar">
-  <span class="ttl" id="abTtl">J5 EV</span>
+  <span class="ttl" id="abTtl">J7 PHEV</span>
   <span class="ab-soc"><span class="ab-dot" id="abDot"></span><span id="abSoc" class="num">&mdash;</span>%</span>
   <button class="ab-rf" id="abRefresh" aria-label="Refresh">&#8635;</button>
 </div>
@@ -521,7 +521,7 @@
        font-size:13px;line-height:1.4"></div>
   <header>
     <div>
-      <div class="over" id="modelLabel">Jaecoo J5 EV</div>
+      <div class="over" id="modelLabel">Jaecoo J7 PHEV</div>
       <div class="plate" id="plate">&mdash;</div>
     </div>
     <div class="hr">
@@ -606,10 +606,12 @@
     <div class="effrow">
       <div><div class="big2 num" id="cons">&mdash;</div><div class="sub">kWh / 100 km</div></div>
       <div class="effmeta">
-        <div><span class="over">Used today</span><div><b class="num" id="usedkwh">&mdash;</b><u>kWh</u></div></div>
+        <div><span class="over">EV used today</span><div><b class="num" id="usedkwh">&mdash;</b><u>kWh</u></div></div>
         <div><span class="over">Energy left</span><div><b class="num" id="leftkwh">&mdash;</b><u>kWh</u></div></div>
+        <div><span class="over">Fuel efficiency</span><div><b class="num" id="fuelEff">&mdash;</b><u>km/L</u></div></div>
       </div>
     </div>
+    <div class="hint" id="fuelEffNote" style="margin-top:6px"></div>
   </section>
 
   <section>
@@ -672,32 +674,46 @@
       <span class="seg" id="langSeg"><button data-v="en">EN</button><button data-v="id">ID</button></span></div>
     <div class="setrow"><span class="sl">Default view</span>
       <span class="seg" id="uiSeg"><button data-v="v1">Classic</button><button data-v="v2">V2</button></span></div>
+    <div class="setrow"><span class="sl">Home / AC charging total</span>
+      <b class="num" id="homeChargeTotal" style="font-size:16px"><span class="cur" data-cur>Rs</span> 0</b></div>
+    <div class="hint" id="homeTotalHint" style="margin-top:-6px;margin-bottom:10px">Auto from your AC/home sessions (billed kWh × session rate).</div>
+    <div class="setrow"><span class="sl">DC / paid charging total</span>
+      <b class="num" id="dcChargeTotal" style="font-size:16px"><span class="cur" data-cur>Rs</span> 0</b></div>
+    <div class="hint" id="dcTotalHint" style="margin-top:-6px;margin-bottom:10px">Auto from your DC/paid sessions (billed kWh × session rate).</div>
+    <div class="setrow"><span class="sl">Total fuel cost</span>
+      <b class="num" id="fuelTotal" style="font-size:16px"><span class="cur" data-cur>Rs</span> 0</b></div>
+    <div class="hint" id="fuelTotalHint" style="margin-top:-6px;margin-bottom:10px">Auto from your petrol fill entries in the Charge tab.</div>
+    <div class="setrow"><span class="sl">Maintenance total</span>
+      <span class="fuelin"><span class="cur" data-cur>Rs</span> <input id="maintTotal" type="number" inputmode="decimal" min="0" step="1" value="0"></span></div>
+    <div class="hint" style="margin-top:-6px;margin-bottom:10px">Total maintenance spent (cumulative). Included in running cost per km.</div>
     <div class="setrow"><span class="sl">Petrol compare</span>
       <select class="fuelsel" id="fuelSel">
-        <option value="Pertalite">Pertalite</option>
-        <option value="Pertamax">Pertamax</option>
-        <option value="Pertamax Green 95">Pertamax Green 95</option>
-        <option value="Pertamax Turbo">Pertamax Turbo</option>
-        <option value="Dexlite">Dexlite</option>
-        <option value="Pertamina Dex">Pertamina Dex</option>
-        <option value="Solar">Solar (subsidi)</option>
+        <option value="Octane Euro 5 (Lahore)">Octane Euro 5 (Lahore)</option>
+        <option value="Octane Euro 5 (Karachi)">Octane Euro 5 (Karachi)</option>
+        <option value="Premier Euro 5">Premier Euro 5</option>
+        <option value="Hi-Cetane Diesel Euro 5">Hi-Cetane Diesel Euro 5</option>
       </select></div>
     <div class="setrow"><span class="sl">Price · economy</span>
-      <span class="fuelin"><span class="cur" data-cur>Rp</span> <input id="fuelPrice" type="number" inputmode="numeric"> /L · <input id="fuelKml" type="number" inputmode="decimal" step="0.1"> km/L</span></div>
+      <span class="fuelin"><span class="cur" data-cur>Rs</span> <input id="fuelPrice" type="number" inputmode="numeric"> /L · <input id="fuelKml" type="number" inputmode="decimal" step="0.1"> km/L</span></div>
+    <div class="hint" style="margin-top:-6px;margin-bottom:10px">Reference only: hypothetical petrol-only car used to estimate your savings in Insights. Your actual fuel efficiency is shown on the Home tab (from the car cluster / your fills).</div>
     <div class="setrow"><span class="sl">Km sync</span>
       <span class="seg" id="resyncSeg"><button data-v="skip">Accurate</button><button data-v="count">Count all</button></span></div>
     <div class="hint" id="resyncHint">When the car is dark (no signal), missed km sync in one burst. Accurate (recommended) skips bursts that can't be dated to a day; Count all adds them to the day the car reconnects.</div>
     <div class="setrow"><span class="sl">Car photo</span>
       <button class="setbtn" id="photoBtn">Update</button></div>
+    <div class="setrow" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">
+      <span class="sl">Account</span>
+      <button id="logoutBtn" type="button" style="font:inherit;font-size:12px;font-weight:600;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--tx);cursor:pointer">Sign out</button>
+    </div>
   </section>
 
   <section class="tripplan">
     <div class="head2"><div class="over" id="tpOver">Trip planner</div></div>
-    <span class="seg tpmode" id="tpModeSeg"><button data-v="plan" class="on">Planner</button><button data-v="map">SPKLU Map</button></span>
+    <span class="seg tpmode" id="tpModeSeg"><button data-v="plan" class="on">Planner</button><button data-v="map">Charge Map</button></span>
     <div id="tpPlanner">
       <div class="tpform">
-        <div class="acwrap"><input id="tripFrom" type="text" placeholder="From (city / place)" autocomplete="off"><div class="acbox" id="acFrom"></div></div>
-        <div class="acwrap"><input id="tripTo" type="text" placeholder="To (city / place)" autocomplete="off"><div class="acbox" id="acTo"></div></div>
+        <div class="acwrap"><input id="tripFrom" type="text" placeholder="From (city in Pakistan)" autocomplete="off"><div class="acbox" id="acFrom"></div></div>
+        <div class="acwrap"><input id="tripTo" type="text" placeholder="To (city in Pakistan)" autocomplete="off"><div class="acbox" id="acTo"></div></div>
         <div class="tprow">
           <label class="tpchk"><input type="checkbox" id="tripHwy"> <span id="tpHwyLbl">Highway / AC</span></label>
           <label class="tpres"><span id="tpStartLbl">Start</span> <input id="tripStart" type="number" inputmode="numeric" placeholder="now">%</label>
@@ -708,7 +724,9 @@
       <div id="tripOut"></div>
     </div>
     <div id="tpMapView" hidden>
-      <div class="acwrap"><input id="spkluCenter" type="text" placeholder="Area (city / place)" autocomplete="off"><div class="acbox" id="acCenter"></div></div>
+      <div class="sub" style="margin-bottom:10px">Pakistan charger directory:</div>
+      <a href="https://chargepk.com/charger-map.html" target="_blank" rel="noopener" class="tpbtn" style="display:inline-block;text-decoration:none;margin:0 0 14px 0;width:auto;padding:10px 14px">Open ChargePK map</a>
+      <div class="acwrap"><input id="spkluCenter" type="text" placeholder="Area (city / place in Pakistan)" autocomplete="off"><div class="acbox" id="acCenter"></div></div>
       <div class="spkrow">
         <button id="spkluHere" class="tpbtn ghost">📍 <span id="spkluHereLbl">My location</span></button>
         <button id="spkluSearch" class="tpbtn">Search this area</button>
@@ -751,8 +769,9 @@
       <div class="tile"><b class="num" id="chgMonthKwh">&mdash;</b><span>kWh / mo</span></div>
       <div class="tile"><b class="num" id="chgMonthCost">&mdash;</b><span data-money-lbl>Rp / mo</span></div>
     </div>
+    <div class="hint" id="chgMonthCostNote" style="margin-top:8px"></div>
     <div class="expander" id="chgToggle" style="display:none">
-      <span id="chgToggleLbl">Charge curve</span><span class="chev" id="chgChev">&rsaquo;</span>
+      <span id="chgToggleLbl">Charging sessions · set rate</span><span class="chev" id="chgChev">&rsaquo;</span>
     </div>
     <div id="chgChart" style="display:none">
       <svg id="chgSvg" viewBox="0 0 400 160" width="100%" style="height:auto"></svg>
@@ -765,6 +784,21 @@
       <div class="sub" id="csRange" style="text-align:center;margin-top:12px"></div>
       <div id="chgHist"></div>
     </div>
+    <div class="expander" id="fuelToggle" style="display:none">
+      <span id="fuelToggleLbl">Fuel fills (petrol) · add entry</span><span class="chev" id="fuelChev">&rsaquo;</span>
+    </div>
+    <div id="fuelPanel" style="display:none">
+      <div class="hint" style="margin:0 0 10px">Log each petrol fill: quantity (L) × price per litre. Entries total up in More &rarr; Settings and feed Home running cost &amp; fuel efficiency.</div>
+      <div class="setrow"><span class="sl">Quantity</span>
+        <span class="fuelin"><input id="fuelLitres" type="number" inputmode="decimal" min="0" step="0.1" placeholder="0"> L</span></div>
+      <div class="setrow"><span class="sl">Price / litre</span>
+        <span class="fuelin"><span class="cur" data-cur>Rs</span> <input id="fuelPriceL" type="number" inputmode="decimal" min="0" step="0.1" placeholder="385"> /L</span></div>
+      <div class="setrow"><span class="sl">Odometer (optional)</span>
+        <span class="fuelin"><input id="fuelOdo" type="number" inputmode="numeric" min="0" step="1" placeholder="km"> km</span></div>
+      <div class="sub" id="fuelFillCost" style="text-align:right;margin-top:-4px;margin-bottom:10px"></div>
+      <button type="button" class="tpbtn" id="fuelAddBtn">Add fuel entry</button>
+      <div id="fuelList" style="margin-top:12px"></div>
+    </div>
   </section>
 
   <section class="life">
@@ -773,7 +807,7 @@
       <div class="tile"><b class="num" id="lifeChg">&mdash;</b><span>kWh charged</span></div>
       <div class="tile"><b class="num" id="lifeSpent">&mdash;</b><span data-money-lbl>Rp spent</span></div>
       <div class="tile"><b class="num" id="lifeKm">&mdash;</b><span>km driven</span></div>
-      <div class="tile"><b class="num" id="lifeSaved">&mdash;</b><span data-money-lbl>Rp saved</span></div>
+      <div class="tile"><b class="num" id="lifeSaved">&mdash;</b><span data-money-lbl>Rp saved / mo</span></div>
     </div>
     <svg id="effSpark" viewBox="0 0 400 92" width="100%" style="height:auto;margin-top:18px;display:none"></svg>
     <div class="sub" id="effSparkCap" style="text-align:center;margin-top:8px;display:none"></div>
@@ -792,10 +826,10 @@
       <div class="tile"><b class="num" id="prange">&mdash;</b><span>Range +km</span></div>
     </div>
     <div class="plancost">
-      <label><span class="cur" data-cur>Rp</span> <input id="pprice" type="number" inputmode="numeric" value="2540"> / kWh</label>
+      <label><span class="cur" data-cur>Rp</span> <input id="pprice" type="number" inputmode="numeric" value="0"> / kWh</label>
       <span class="rp" id="prupiah">&mdash;</span>
     </div>
-    <div class="sub" id="planref" style="margin-top:10px">SPKLU DC ≈ Rp 2.467/kWh + 3% tax (≈2.540 all-in) · admin Rp 0 · home AC cheaper</div>
+    <div class="sub" id="planref" style="margin-top:10px">Rs 0 /kWh · home solar</div>
   </section>
 
   <section id="ctrlSec">
@@ -859,8 +893,8 @@ function applyCurrency(){ const s=curSym();
   document.querySelectorAll('[data-cur]').forEach(el=>{ el.textContent = s; });                 // bare symbol spans (labels w/ inputs)
   document.querySelectorAll('[data-money-lbl]').forEach(el=>{ el.textContent = el.textContent.replace(/\bRp\b/g, s); });
   if(s!=='Rp'){                                                                                  // non-IDR: drop the Indonesia-specific SPKLU note
-    const pr=$('planref'); if(pr) pr.textContent = s+' '+Number(DATA.tariff||0).toLocaleString(curLoc())+' /kWh · set your own tariff below';
-    const pp=$('pprice'); if(pp && DATA.tariff && !pp.dataset.usr) pp.value = DATA.tariff;
+    const pr=$('planref'); if(pr) pr.textContent = s+' '+String(0)+' /kWh · set your own tariff below';
+    const pp=$('pprice'); if(pp && DATA.tariff && !pp.dataset.usr) pp.value = 0;
   }
 }
 // rolling-digit numbers for live values; instant on first paint, slot-roll on change
@@ -908,7 +942,7 @@ const MAP_ID={
   "Quick heat on":"Pemanas cepat nyala","Quick heat off":"Pemanas cepat mati",
   "Defog on":"Defog nyala","Defog off":"Defog mati","Stop charging":"Stop isi",
   "Tap any card, bar or stat for the detail behind it.":"Ketuk kartu, bar, atau statistik mana pun untuk detailnya.",
-  "SPKLU DC ≈ Rp 2.467/kWh + 3% tax (≈2.540 all-in) · admin Rp 0 · home AC cheaper":"SPKLU DC ≈ Rp 2.467/kWh + pajak 3% (≈2.540 total) · admin Rp 0 · AC rumah lebih murah",
+  
   "Settings":"Pengaturan","Theme":"Tema","Light":"Terang","Dark":"Gelap","Language":"Bahasa",
   "Default view":"Tampilan awal","Classic":"Klasik",
   "Km sync":"Sinkron km","Count all":"Hitung semua",
@@ -936,16 +970,16 @@ const MAP_ID={
   "Updated":"Diperbarui","self-hosted · live":"mandiri · langsung","Waiting for the first telemetry frame.":"Menunggu data telemetri pertama.",
   "healthy":"sehat","getting low":"mulai lemah","check 12V":"cek aki 12V","min":"min",
   "tap \"Set last service\"":"ketuk \"Atur servis terakhir\"","or":"atau","overdue":"lewat","by":"sblm",
-  "Trip planner":"Perencana perjalanan","From (city / place)":"Dari (kota / tempat)","To (city / place)":"Ke (kota / tempat)",
+  "Trip planner":"Perencana perjalanan","From (city in Pakistan)":"Dari (kota di Pakistan)","To (city in Pakistan)":"Ke (kota di Pakistan)","Area (city / place in Pakistan)":"Area (kota / tempat di Pakistan)",
   "Highway / AC":"Tol / AC","Reserve":"Cadangan","Plan":"Rencana","Planning…":"Merencanakan…",
   "hours":"jam","stops":"henti","arrive":"tiba","Stop":"Henti","at":"di","charge to":"isi ke","off route":"dari rute",
-  "no mapped SPKLU nearby":"tak ada SPKLU terpetakan","Make it nonstop — no charging needed.":"Bisa tanpa henti — tak perlu isi.",
+  "no mapped chargers nearby":"tak ada charger terpetakan","Make it nonstop — no charging needed.":"Bisa tanpa henti — tak perlu isi.",
   "Charging total":"Total pengisian","Trip lookup failed.":"Pencarian rute gagal.","Couldn't plan: ":"Gagal merencanakan: ",
   "Open in Google Maps":"Buka di Google Maps","Start":"Mulai","Finish":"Selesai","Buffer":"Cadangan","free":"tersedia",
-  "Planner":"Rencana","SPKLU Map":"Peta SPKLU","Trip planner":"Perencana perjalanan","Find SPKLU":"Cari SPKLU",
+  "Planner":"Rencana","Charge Map":"Peta Charger","Trip planner":"Perencana perjalanan","Find chargers":"Cari charger",
   "My location":"Lokasi saya","Search this area":"Cari area ini","Area (city / place)":"Area (kota / tempat)",
   "Searching…":"Mencari…","Locating…":"Mencari lokasi…","Directions":"Rute","No connector data":"Data konektor kosong",
-  "No SPKLU found here.":"Tak ada SPKLU di sini.","SPKLU lookup failed.":"Pencarian SPKLU gagal.",
+  "No chargers found here. Try the ChargePK map link above for Pakistan.":"Tidak ada charger ditemukan di sini.","Charger lookup failed. Try the ChargePK map link above.":"Pencarian charger gagal.",
   "Tap a station for details · live where the operator reports it.":"Ketuk stasiun untuk detail · live bila operator melaporkan.",
   "Location blocked — type an area or pan the map.":"Lokasi diblokir — ketik area atau geser peta.","Location not available.":"Lokasi tak tersedia.",
   "Stops are on-route stations you reach with ≥{r}% left (your buffer for traffic). Stations via Google Maps — tap for live availability.":"Henti = stasiun di jalur yang dicapai dengan sisa ≥{r}% (cadangan untuk macet). Stasiun via Google Maps — ketuk untuk ketersediaan live.",
@@ -961,13 +995,13 @@ const I18N_SEL='.over:not([id]),.ins .t,.sub:not([id]),.tile span,.speclist span
 function applyLang(){ document.documentElement.lang=lang;
   document.querySelectorAll(I18N_SEL).forEach(el=>{ if(el.dataset.en===undefined) el.dataset.en=el.textContent.trim(); el.textContent=T(el.dataset.en); });
   const tf=$('tripFrom'),tt=$('tripTo'),tg=$('tripGo'),th=$('tpHwyLbl'),tr=$('tpResLbl'),ts=$('tpStartLbl');
-  if(tf) tf.placeholder=T('From (city / place)'); if(tt) tt.placeholder=T('To (city / place)');
+  if(tf) tf.placeholder=T('From (city in Pakistan)'); if(tt) tt.placeholder=T('To (city in Pakistan)');
   if(tg) tg.textContent=T('Plan'); if(th) th.textContent=T('Highway / AC'); if(tr) tr.textContent=T('Buffer');
   if(ts) ts.textContent=T('Start');
-  const sc=$('spkluCenter'); if(sc) sc.placeholder=T('Area (city / place)');
+  const sc=$('spkluCenter'); if(sc) sc.placeholder=T('Area (city / place in Pakistan)');
   const sh=$('spkluHereLbl'); if(sh) sh.textContent=T('My location');
   const ss=$('spkluSearch'); if(ss) ss.textContent=T('Search this area');
-  const sm=$('tpModeSeg'); if(sm){ const bs=sm.querySelectorAll('button'); if(bs[0]) bs[0].textContent=T('Planner'); if(bs[1]) bs[1].textContent=T('SPKLU Map'); }
+  const sm=$('tpModeSeg'); if(sm){ const bs=sm.querySelectorAll('button'); if(bs[0]) bs[0].textContent=T('Planner'); if(bs[1]) bs[1].textContent=T('Charge Map'); }
   const to=$('tpOver'); if(to) to.textContent=T(to.dataset.en||'Trip planner');
   applyCurrency(); if(typeof renderControls==='function') renderControls(); }
 function syncSeg(){ document.querySelectorAll('#themeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===theme));
@@ -1014,7 +1048,7 @@ async function loadCal(){ const key=calMonth;
 function renderCal(d){ const [y,m]=d.month.split('-').map(Number);
   $('calTitle').textContent=new Date(y,m-1,1).toLocaleDateString(lang==='id'?'id-ID':'en-US',{month:'long',year:'numeric'});
   const t=d.totals;
-  $('calTot').textContent=fmt(t.km)+' km · '+t.kwh+' kWh'+(t.chg_kwh?' · ⚡ '+t.chg_kwh+' kWh · '+money(t.chg_cost):'');
+  $('calTot').textContent=fmt(t.km)+' km · '+t.kwh+' kWh'+(t.chg_kwh?' · ⚡ '+t.chg_kwh+' kWh billed · '+money(monthCostCustom()):'');
   $('calCap').textContent=T('Tap a day for its km, energy and charging.');
   const g=$('calGrid'); g.replaceChildren();
   const lead=(new Date(y,m-1,1).getDay()+6)%7;              // Monday-first
@@ -1031,17 +1065,33 @@ function renderCal(d){ const [y,m]=d.month.split('-').map(Number);
     if(x.km||x.chg_kwh) e.addEventListener('click',()=>sheet(bCalDay(x,d.month)));
     g.append(e); });
 }
+function dayChargeInfo(x,month){
+  const c=(typeof DATA!=='undefined'&&DATA&&DATA.charging)||{};
+  const day=parseInt(String(x.d),10), at=x.at||'';
+  const hist=(c.history||[]).filter(h=>{
+    const dt=String(h.dt||''), d=parseInt(dt.split(' ')[0],10), hm=(dt.match(/(\d{1,2}:\d{2})/)||[])[1];
+    return d===day && (!at || hm===at);
+  });
+  if(hist.length){
+    let cost=0,kwh=0,rsum=0;
+    hist.forEach(o=>{ cost+=sessCost(o); kwh+=sessKwh(o); rsum+=sessRate(o); });
+    return {cost:Math.round(cost), kwh:+kwh.toFixed(1), rate:rsum/hist.length, count:hist.length};
+  }
+  const eff=effAvg(), rate=avgSessRate(c), kwh=(+(x.chg_kwh)||0)/eff;
+  return {cost:Math.round(kwh*rate), kwh:+kwh.toFixed(1), rate, count:(x.charges||[]).length};
+}
 function bCalDay(x,month){ const [y,m]=month.split('-').map(Number);
   const I=(DATA.insights||{}), cons=I.consumption||DATA.wltp_kwh_100||14.8;
   const measured=x.eff!=null, kwh=measured? x.kwh : (x.km? x.km*cons/100 : 0);
   const dt=new Date(y,m-1,x.d).toLocaleDateString(lang==='id'?'id-ID':'en-US',{weekday:'short',day:'numeric',month:'short'});
-  const cost=(x.km&&I.rp_per_km)? x.km*I.rp_per_km : null;
+  const ci=dayChargeInfo(x,month), rpk=calcRpkm();
+  const cost=ci.count>0 ? ci.cost : (x.km&&rpk!=null&&isFinite(rpk)? Math.round(x.km*rpk) : null);
   return {title:dt, lead: x.km? tn('A breakdown of that day.','Rincian hari itu.'):tn('No distance logged that day.','Tak ada jarak tercatat hari itu.'),
     rows:[[tn('Distance','Jarak'), fmt(x.km)+' km'],
       x.km?[measured?tn('Energy used','Energi dipakai'):tn('Energy (est.)','Energi (estimasi)'), (measured?kwh:kwh.toFixed(1))+' kWh']:null,
       measured?[tn('Efficiency','Efisiensi'), x.eff+' kWh/100km']:null,
-      cost!=null?[tn('Cost (est.)','Biaya (estimasi)'), rp(cost)]:null,
-      x.chg_kwh?[tn('Charged','Diisi'), x.chg_kwh+' kWh · '+money(x.chg_cost)]:null],
+      cost!=null?[tn('Cost (your rates)','Biaya (tarif kamu)'), rp(cost)]:null,
+      x.chg_kwh?[tn('Charged','Diisi'), ci.kwh+' kWh billed &times; '+curSym()+' '+(+ci.rate.toFixed(2))+'/kWh = '+money(ci.cost)]:null],
     note: x.km&&!measured? tn('SoC too coarse to measure this short a day.','SoC terlalu kasar untuk hari sependek ini.'):null };
 }
 $('themeSeg').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return; theme=b.dataset.v; try{localStorage.setItem('theme',theme)}catch(e){} applyTheme(); syncSeg(); buzz(8); });
@@ -1134,8 +1184,8 @@ function drawSpark(hist){
   cap.textContent=tn('Efficiency','Efisiensi')+' · '+pts.length+' '+tn('days','hari')+' · '+tn('avg','rata')+' '+avg+' kWh/100km '+tn('(lower = better)','(makin rendah makin baik)');
 }
 
-// ---- long-trip planner (route + SPKLU stops via server proxy) ----
-// real Leaflet map (vendored, free Carto tiles) — SPKLU pins sit on the Google coords the server returned
+// ---- long-trip planner (route + charger stops via server proxy) ----
+// real Leaflet map (vendored, free Carto tiles) — charger pins sit on the Google coords the server returned
 let _tripMap=null;
 function tpPin(color,label){ return L.divIcon({className:'',iconSize:[24,24],iconAnchor:[12,12],
   html:`<div class="tppin" style="background:${color}">${label}</div>`}); }
@@ -1272,7 +1322,7 @@ function renderTrip(p, gm){
   const ns=(p.stops||[]).length;
   const stopsHtml=(p.stops||[]).map((s,i)=>{
     const station = s.station ? (s.station+(s.station_km!=null?' · '+s.station_km+' km '+T('off route'):''))
-                              : ('<span style="color:var(--warn)">'+T('no mapped SPKLU nearby')+'</span>');
+                              : ('<span style="color:var(--warn)">'+T('no mapped chargers nearby')+'</span>');
     const arr = s.arrive!=null? ` · ${T('arrive')} ~<b style="color:${s.arrive< (p.reserve||15)+3?'var(--warn)':'var(--accent)'}">${s.arrive}%</b>` : '';
     const conn = s.conns ? `<div class="tpss">⚡ ${s.conns}${s.avail?` · <b style="color:var(--accent)">${s.avail} ${T('free')}</b>`:''}</div>` : '';
     return `<div class="tpstop"><div class="tpsk">${T('Stop')} ${i+1} · ${T('at')} ${s.at_km} km${arr}</div>`
@@ -1297,18 +1347,71 @@ function renderTrip(p, gm){
 const tripSel={from:null,to:null};
 function autocomplete(inputId, boxId, which){
   const inp=$(inputId), box=$(boxId); let timer=null;
-  inp.addEventListener('input',()=>{ tripSel[which]=null;        // typing clears the precise pick
+  const PK_CITIES=[
+    {name:'Lahore',lat:31.5204,lon:74.3587,area:'Punjab'},{name:'Karachi',lat:24.8607,lon:67.0011,area:'Sindh'},
+    {name:'Islamabad',lat:33.6844,lon:73.0479,area:'Islamabad Capital Territory'},{name:'Rawalpindi',lat:33.5651,lon:73.0169,area:'Punjab'},
+    {name:'Faisalabad',lat:31.4504,lon:73.1350,area:'Punjab'},{name:'Multan',lat:30.1575,lon:71.5249,area:'Punjab'},
+    {name:'Peshawar',lat:34.0151,lon:71.5249,area:'Khyber Pakhtunkhwa'},{name:'Quetta',lat:30.1798,lon:66.9750,area:'Balochistan'},
+    {name:'Sialkot',lat:32.4945,lon:74.5229,area:'Punjab'},{name:'Gujranwala',lat:32.1877,lon:74.1945,area:'Punjab'},
+    {name:'Hyderabad',lat:25.3960,lon:68.3578,area:'Sindh'},{name:'Bahawalpur',lat:29.3544,lon:71.6911,area:'Punjab'},
+    {name:'Sargodha',lat:32.0836,lon:72.6711,area:'Punjab'},{name:'Sukkur',lat:27.7052,lon:68.8574,area:'Sindh'},
+    {name:'Larkana',lat:27.5570,lon:68.2028,area:'Sindh'},{name:'Sheikhupura',lat:31.7131,lon:73.9783,area:'Punjab'},
+    {name:'Rahim Yar Khan',lat:28.4212,lon:70.2989,area:'Punjab'},{name:'Jhang',lat:31.2681,lon:72.3181,area:'Punjab'},
+    {name:'Dera Ghazi Khan',lat:30.0489,lon:70.6455,area:'Punjab'},{name:'Gujrat',lat:32.5731,lon:74.0789,area:'Punjab'},
+    {name:'Sahiwal',lat:30.6682,lon:73.1114,area:'Punjab'},{name:'Wah Cantt',lat:33.7715,lon:72.7511,area:'Punjab'},
+    {name:'Mardan',lat:34.1986,lon:72.0404,area:'Khyber Pakhtunkhwa'},{name:'Kasur',lat:31.1165,lon:74.4500,area:'Punjab'},
+    {name:'Okara',lat:30.8081,lon:73.4458,area:'Punjab'},{name:'Mingora',lat:34.7795,lon:72.3626,area:'Khyber Pakhtunkhwa'},
+    {name:'Nawabshah',lat:26.2442,lon:68.4100,area:'Sindh'},{name:'Chiniot',lat:31.7200,lon:72.9789,area:'Punjab'},
+    {name:'Kamoke',lat:31.9744,lon:74.2231,area:'Punjab'},{name:'Burewala',lat:30.1667,lon:72.6500,area:'Punjab'},
+    {name:'Jhelum',lat:32.9425,lon:73.7257,area:'Punjab'},{name:'Sadiqabad',lat:28.3091,lon:70.1265,area:'Punjab'},
+    {name:'Khanewal',lat:30.3017,lon:71.9321,area:'Punjab'},{name:'Hafizabad',lat:32.0711,lon:73.6878,area:'Punjab'},
+    {name:'Kohat',lat:33.5889,lon:71.4429,area:'Khyber Pakhtunkhwa'},{name:'Muzaffarabad',lat:34.3700,lon:73.4711,area:'Azad Kashmir'},
+    {name:'Mirpur',lat:33.1478,lon:73.7514,area:'Azad Kashmir'},{name:'Abbottabad',lat:34.1688,lon:73.2215,area:'Khyber Pakhtunkhwa'},
+    {name:'Bahawalnagar',lat:29.9983,lon:73.2536,area:'Punjab'},{name:'Pakpattan',lat:30.3431,lon:73.3894,area:'Punjab'},
+    {name:'Dera Ismail Khan',lat:31.8326,lon:70.9024,area:'Khyber Pakhtunkhwa'},{name:'Gwadar',lat:25.1264,lon:62.3225,area:'Balochistan'},
+    {name:'Murree',lat:33.9070,lon:73.3943,area:'Punjab'},{name:'Gilgit',lat:35.9208,lon:74.3144,area:'Gilgit-Baltistan'},
+    {name:'Skardu',lat:35.2971,lon:75.6333,area:'Gilgit-Baltistan'},{name:'Mansehra',lat:34.3301,lon:73.1968,area:'Khyber Pakhtunkhwa'}
+  ];
+  inp.addEventListener('input',()=>{ tripSel[which]=null;
     const q=inp.value.trim(); clearTimeout(timer);
-    if(q.length<3){ box.classList.remove('show'); box.innerHTML=''; return; }
+    if(q.length<2){ box.classList.remove('show'); box.innerHTML=''; return; }
     timer=setTimeout(async()=>{
-      try{ const r=await (await fetch('api/geocode?q='+encodeURIComponent(q),{cache:'no-store'})).json();
-        if(!r||!r.length){ box.classList.remove('show'); box.innerHTML=''; return; }
-        box.innerHTML=r.map(s=>{ const p=s.name.split(', ');
-          return `<div class="acitem" data-lat="${s.lat}" data-lon="${s.lon}" data-name="${s.name.replace(/"/g,'&quot;')}"><b>${p[0]}</b>${p.length>1?'<small> · '+p.slice(1).join(', ')+'</small>':''}</div>`;
+      try{
+        const ql=q.toLowerCase();
+        const local = PK_CITIES.filter(c=>c.name.toLowerCase().includes(ql) || c.area.toLowerCase().includes(ql))
+          .slice(0,8).map(c=>({name:c.name+', '+c.area+', Pakistan', lat:c.lat, lon:c.lon, _city:c.name, _local:true}));
+        let r=[...local];
+        try{
+          const nr=await (await fetch('https://nominatim.openstreetmap.org/search?format=json&countrycodes=pk&limit=10&addressdetails=1&q='+encodeURIComponent(q),{headers:{'Accept':'application/json'}})).json();
+          const remote=(Array.isArray(nr)?nr:[]).filter(x=>{
+            const cc=((x.address&&x.address.country_code)||'').toLowerCase();
+            const dn=String(x.display_name||'');
+            const type=String(x.type||'').toLowerCase();
+            const cls=String(x.class||'').toLowerCase();
+            const at=String(x.addresstype||'').toLowerCase();
+            const isPk = cc==='pk' || /pakistan/i.test(dn);
+            const isCityLike = (cls==='place' && ['city','town','village','municipality','suburb','county','state','island'].includes(type))
+              || ['city','town','village','municipality','suburb','county','state'].includes(at)
+              || (cls==='boundary' && type==='administrative');
+            return isPk && isCityLike;
+          }).map(x=>({name:x.display_name,lat:+x.lat,lon:+x.lon}));
+          for(const it of remote){
+            const key=String(it.name).toLowerCase();
+            if(!r.some(x=>String(x.name).toLowerCase()===key || String(x._city||'').toLowerCase()===String(it.name).split(',')[0].trim().toLowerCase())) r.push(it);
+          }
+        }catch(_e){}
+        const seen=new Set();
+        r=r.filter(x=>/pakistan/i.test(String(x.name||'')) || x._local).filter(x=>{ const k=String(x.name).toLowerCase(); if(seen.has(k)) return false; seen.add(k); return true; }).slice(0,8);
+        if(!r.length){ box.classList.remove('show'); box.innerHTML=''; return; }
+        box.innerHTML=r.map(s=>{ const parts=String(s.name||'').split(', ').filter(Boolean);
+          const labelParts = parts.filter(part=>!/pakistan/i.test(part));
+          const head = labelParts[0] || parts[0] || String(s.name||'');
+          const tail = (labelParts.length>1?labelParts.slice(1):parts.slice(1)).join(', ');
+          return '<div class="acitem" data-lat="'+s.lat+'" data-lon="'+s.lon+'" data-name="'+String(s.name||'').replace(/"/g,'&quot;')+'"><b>'+head+'</b>'+(tail?'<small> · '+tail+'</small>':'')+'</div>';
         }).join('');
         box.classList.add('show');
       }catch(e){ box.classList.remove('show'); }
-    }, 340);
+    }, 220);
   });
   box.addEventListener('click',e=>{ const it=e.target.closest('.acitem'); if(!it)return;
     inp.value=it.dataset.name; tripSel[which]={lat:+it.dataset.lat,lon:+it.dataset.lon,name:it.dataset.name};
@@ -1342,7 +1445,7 @@ async function planTrip(){
 $('tripGo').addEventListener('click',planTrip);
 ['tripFrom','tripTo'].forEach(id=>$(id).addEventListener('keydown',e=>{ if(e.key==='Enter'){ $('ac'+(id==='tripFrom'?'From':'To')).classList.remove('show'); planTrip(); }}));
 
-// ---- SPKLU browse map (PLN-Mobile-style: pan, tap pin = station card) ----
+// ---- charger browse map (pan, tap pin = station card) ----
 let _spkMap=null, _spkMarkers=[], _spkInit=false, _spkData=[];
 function spkColor(s){ if(s.avail){ return (+s.avail.split('/')[0]>0)?'#2d8f5f':'#c2410c'; } return s.dc_kw>=50?'#d08a1e':'#8a8a8a'; }
 function spkIcon(s){ return L.divIcon({className:'',iconSize:[28,28],iconAnchor:[14,14],
@@ -1368,16 +1471,16 @@ function renderSpklu(arr,clat,clon){ _spkData=arr;
   _spkMarkers.push(L.circleMarker([clat,clon],{radius:6,color:'#2563eb',fillColor:'#2563eb',fillOpacity:1,weight:2}).addTo(_spkMap).bindPopup(T('Search this area')));
   arr.forEach(s=>_spkMarkers.push(L.marker([s.lat,s.lon],{icon:spkIcon(s)}).addTo(_spkMap).bindPopup(spkPopup(s))));
   $('spkluList').innerHTML = arr.length? arr.map(spkRow).join('') : '';
-  $('spkluNote').textContent = arr.length? T('Tap a station for details · live where the operator reports it.') : T('No SPKLU found here.');
+  $('spkluNote').textContent = arr.length? T('Tap a station for details · live where the operator reports it.') : T('No chargers found here. Try the ChargePK map link above for Pakistan.');
   [...$('spkluList').querySelectorAll('.spkitem')].forEach((el,i)=>el.onclick=()=>{
     const s=arr[i]; _spkMap.setView([s.lat,s.lon],15); _spkMarkers[i+1].openPopup();
     $('spkluMap').scrollIntoView({block:'center',behavior:'smooth'}); buzz(8); }); }
 async function searchSpklu(lat,lon){ initSpkMap(lat,lon); if(_spkMap) _spkMap.setView([lat,lon],_spkMap.getZoom()||13);
   $('spkluNote').textContent=T('Searching…');
   try{ const r=await (await fetch('api/spklu?lat='+lat+'&lon='+lon+'&r=12000',{cache:'no-store'})).json();
-    if(!Array.isArray(r)){ $('spkluNote').textContent=T('No SPKLU found here.'); return; }
+    if(!Array.isArray(r)){ $('spkluNote').textContent=T('No chargers found here. Try the ChargePK map link above for Pakistan.'); return; }
     renderSpklu(r,lat,lon);
-  }catch(e){ $('spkluNote').textContent=T('SPKLU lookup failed.'); } }
+  }catch(e){ $('spkluNote').textContent=T('Charger lookup failed. Try the ChargePK map link above.'); } }
 function firstSpkluLoad(){
   const fallback=()=>{ const f=$('tripFrom').value.trim();
     if(f){ fetch('api/geocode?q='+encodeURIComponent(f),{cache:'no-store'}).then(r=>r.json())
@@ -1388,7 +1491,7 @@ function firstSpkluLoad(){
   } else fallback(); }
 $('tpModeSeg').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return;
   const map=b.dataset.v==='map'; [...$('tpModeSeg').children].forEach(x=>x.classList.toggle('on',x===b));
-  $('tpPlanner').hidden=map; $('tpMapView').hidden=!map; $('tpOver').textContent=T(map?'Find SPKLU':'Trip planner'); $('tpOver').dataset.en=map?'Find SPKLU':'Trip planner'; buzz(8);
+  $('tpPlanner').hidden=map; $('tpMapView').hidden=!map; $('tpOver').textContent=T(map?'Find chargers':'Trip planner'); $('tpOver').dataset.en=map?'Find chargers':'Trip planner'; buzz(8);
   if(map && !_spkInit){ _spkInit=true; firstSpkluLoad(); }
   else if(map && _spkMap){ setTimeout(()=>{ try{_spkMap.invalidateSize();}catch(e){} },120); } });
 $('spkluHere').addEventListener('click',()=>{ const btn=$('spkluHere');
@@ -1458,16 +1561,24 @@ function bBattery(){ const d=DATA, cap=d.battery_kwh, soc=d.battery, s=soc==null
       : tn(`${chem?'LFP pack, ':''}<b>${cap} kWh usable</b>. The % comes straight from the car; range is the car's own guess — compare it with <b>Real-world range</b> in Insights.`,
            `${chem?'Paket LFP, ':''}<b>${cap} kWh berguna</b>. Persen langsung dari mobil; jangkauan adalah tebakan mobil — bandingkan dengan <b>Jangkauan nyata</b> di Wawasan.`)};
 }
-function bRpkm(){ const I=DATA.insights||{}, fc=fuelCfg();
+function bRpkm(){ const I=DATA.insights||{}, fc=fuelCfg(); const km=totalDrivenKm(); const rpkm=calcRpkm(); const monthCost=(I.avg_daily_km!=null&&rpkm!=null&&isFinite(rpkm))?Math.round(I.avg_daily_km*30*rpkm):null; const msave=(I.avg_daily_km!=null&&rpkm!=null&&isFinite(rpkm))?Math.max(0,Math.round(I.avg_daily_km*30*(petrolRpkm()-rpkm))):null; const aTot=autoChargeTotals(); const homeEnergyCost=homeChargeTotal();
   return {title:tn('Running cost','Biaya operasional'),
-    lead:tn('What a km actually costs, from your driving and the SPKLU tariff.','Biaya nyata per km, dari cara berkendara dan tarif SPKLU.'),
-    rows:[[tn('Cost per km','Biaya per km'), rp(I.rp_per_km)],
+    lead:tn('What a km actually costs, based on your real charging + maintenance costs.','Biaya nyata per km, berdasarkan biaya isi daya + perawatan kamu.'),
+    rows:[[tn('Cost per km','Biaya per km'), rp(rpkm)],
+      [tn('Home / AC charging total','Total isi daya AC / rumah'), curSym()+' '+kfmt(Math.round(homeEnergyCost))],
+      [tn('Avg AC session rate','Rata-rata tarif AC'), curSym()+' '+(+evCostKwh().toFixed(2))+' / kWh'],
+      [tn('DC / paid charging total','Total isi daya DC / berbayar'), curSym()+' '+kfmt(dcChargeTotal())],
+      [tn('Total fuel cost','Total biaya bensin'), curSym()+' '+kfmt(fuelCostTotal())],
+      [tn('Fuel efficiency (actual)','Efisiensi bensin (aktual)'), (function(){const fe=fuelEfficiency(); return fe? fe.kml+' km/L ('+fe.source+')':'—';})()],
+      [tn('Petrol reference (savings)','Referensi bensin (hemat)'), fuelCfg().kml+' km/L'],
+      [tn('Maintenance total','Total perawatan'), curSym()+' '+kfmt(maintTotal())],
+      [tn('Distance basis','Dasar jarak'), km>0?fmt(km)+' km':'—'],
+      [tn('Sessions counted','Sesi dihitung'), aTot.count? aTot.nac+' AC · '+aTot.ndc+' DC' : '—'],
       [tn('Your consumption','Konsumsi kamu'), (I.consumption!=null?I.consumption:'—')+' kWh/100km'],
-      [tn('Est. this month','Estimasi bulan ini'), I.month_cost_est!=null?curSym()+' '+kfmt(I.month_cost_est):'—'],
-      [tn('Saved vs petrol','Hemat vs bensin'), I.month_save_est!=null?'~'+curSym()+' '+kfmt(I.month_save_est)+'/'+tn('mo','bln'):'—']],
-    note:tn(`Formula: consumption × tariff ÷ charge efficiency. Petrol baseline ${fc.fuel} ${fc.kml} km/L @ ${curSym()} ${fc.price.toLocaleString(curLoc())}/L (set in Settings). Charging assumed ~89% efficient (meter → pack).`,
-      `Rumus: konsumsi × tarif ÷ efisiensi pengisian. Patokan bensin ${fc.fuel} ${fc.kml} km/L @ ${curSym()} ${fc.price.toLocaleString(curLoc())}/L (atur di Pengaturan). Pengisian diasumsikan ~89% efisien (meteran → baterai).`)};
-}
+      [tn('Est. this month','Estimasi bulan ini'), monthCost!=null?curSym()+' '+kfmt(monthCost):'—'],
+      [tn('Saved vs petrol','Hemat vs bensin'), msave!=null?'~'+curSym()+' '+kfmt(msave)+'/'+tn('mo','bln'):'—']],
+    note:tn(`Running cost = (Home/AC charging total + DC/paid charging total + total fuel cost + maintenance total) ÷ total km driven. Charging totals come from each session's billed kWh × its AC/DC rate; fuel total comes from your petrol fill entries in the Charge tab.`,
+      `Biaya jalan = (biaya energi rumah + total isi daya DC/berbayar + total perawatan) ÷ total km. Biaya energi rumah diestimasi dari jarak × konsumsi × tarif rumah kamu. Jika isi daya rumah solar (0), makin jauh km EV makin turun biaya/km.`)};}
 function bForecast(){ const I=DATA.insights||{}, d=DATA;
   return {title:tn('Charge forecast','Perkiraan isi ulang'),
     lead:tn('Roughly how long this charge lasts at your pace.','Kira-kira berapa lama isi ini bertahan dengan pola kamu.'),
@@ -1526,9 +1637,9 @@ function bCharge(){ const c=DATA.charging||{};
     rows:[ c.active?[tn('Charging now','Mengisi kini'), (c.rate_kw!=null?c.rate_kw:'—')+' kW']:null,
       [tn('Charges / week','Isi / minggu'), c.week!=null?c.week:'—'],
       [tn('kWh this month','kWh bulan ini'), c.month_kwh!=null?c.month_kwh:'—'],
-      [tn('Cost this month','Biaya bulan ini'), c.month_cost?curSym()+' '+kfmt(c.month_cost):curSym()+' 0']],
-    note:tn(`Cost bills delivered (meter) kWh, not what reaches the pack — matched to your real SPKLU receipts within ~1%. Open the charge curve for a session-by-session breakdown.`,
-      `Biaya menagih kWh terkirim (meteran), bukan yang masuk baterai — cocok dengan struk SPKLU nyata kamu dalam ~1%. Buka kurva pengisian untuk rincian per sesi.`)};
+      [tn('Cost this month','Biaya bulan ini'), curSym()+' '+kfmt(monthCostCustom(c))]],
+    note:tn(`Cost uses your session rate (set per charge in the Charging section) and billed (meter) kWh. Open the charge curve to set a rate for each past session.`,
+      `Biaya menagih kWh terkirim (meteran), bukan yang masuk baterai — cocok dengan struk charger nyata kamu dalam ~1%. Buka kurva pengisian untuk rincian per sesi.`)};
 }
 function bTyres(){ const d=DATA;
   const lbl=[tn('Front L','Depan Kiri'),tn('Front R','Depan Kanan'),tn('Rear L','Belakang Kiri'),tn('Rear R','Belakang Kanan')];
@@ -1574,14 +1685,14 @@ function bDay(i){ const d=DATA, h=(d.history||[])[i]; if(!h) return null;
   const I=d.insights||{}, cons=I.consumption||d.wltp_kwh_100||14.8;
   const measured = h.eff!=null;                       // server keeps eff only if believable (9-30)
   const kwh = measured? h.kwh : (h.km? h.km*cons/100 : 0);
-  const cost=(h.km&&I.rp_per_km)? h.km*I.rp_per_km : null;
+  const _rpkmCost=calcRpkm(); const cost=(h.km&&_rpkmCost!=null&&isFinite(_rpkmCost))? h.km*_rpkmCost : null;
   return {title:h.day+' · '+tn('driving','berkendara'), lead: h.km? tn('A breakdown of that day.','Rincian hari itu.'):tn('No distance logged that day.','Tak ada jarak tercatat hari itu.'),
     rows:[[tn('Distance','Jarak'), fmt(h.km)+' km'],
       h.km?[measured?tn('Energy used','Energi dipakai'):tn('Energy (est.)','Energi (estimasi)'), (measured?kwh:kwh.toFixed(1))+' kWh']:null,
       measured?[tn('Efficiency','Efisiensi'), h.eff+' kWh/100km']:null,
       cost!=null?[tn('Cost (est.)','Biaya (estimasi)'), rp(cost)]:null],
-    note: h.km? (measured ? tn(`Energy measured from the SoC drop; cost at ${rp(I.rp_per_km)}/km.`,`Energi diukur dari penurunan SoC; biaya ${rp(I.rp_per_km)}/km.`)
-                          : tn(`Estimated at ${cons} kWh/100km · ${rp(I.rp_per_km)}/km (SoC too coarse to measure this short a day).`,`Diperkirakan ${cons} kWh/100km · ${rp(I.rp_per_km)}/km (SoC terlalu kasar untuk hari sependek ini).`))
+    note: h.km? (measured ? tn(`Energy measured from the SoC drop; cost at ${rp(_rpkmCost)}/km.`,`Energi diukur dari penurunan SoC; biaya ${rp(_rpkmCost)}/km.`)
+                          : tn(`Estimated at ${cons} kWh/100km · ${rp(_rpkmCost)}/km (SoC too coarse to measure this short a day).`,`Diperkirakan ${cons} kWh/100km · ${rp(_rpkmCost)}/km (SoC terlalu kasar untuk hari sependek ini).`))
               : tn(`Either you didn't drive, or the car was offline (basement / poor signal).`,`Kamu tidak berkendara, atau mobil offline (basement / sinyal buruk).`)};
 }
 function bLife(){ const L=DATA.lifetime||{}, I=DATA.insights||{}, sv=calcSaved(L.km), fc=fuelCfg();
@@ -1591,9 +1702,9 @@ function bLife(){ const L=DATA.lifetime||{}, I=DATA.insights||{}, sv=calcSaved(L
       [tn('Into the pack','Masuk baterai'), L.kwh_in!=null?L.kwh_in+' kWh':'—'],
       [tn('Total spent','Total dipakai'), L.cost!=null?money(L.cost):'—'],
       [tn('Distance driven','Jarak ditempuh'), L.km!=null?fmt(L.km)+' km':'—'],
-      [tn('Saved vs petrol','Hemat vs bensin'), sv!=null?money(sv):'—'],
-      I.rp_per_km!=null?[tn('Running cost','Biaya operasional'), rp(I.rp_per_km)+'/km']:null],
-    note:tn(`Spent bills metered kWh at your charging tariff (receipt-matched). Saved compares your ${curSym()}/km to ${fc.fuel} at ${fc.kml} km/L · ${curSym()} ${fc.price.toLocaleString(curLoc())}/L over the distance actually driven.`,
+      [tn('Saved vs petrol / mo','Hemat vs bensin / bln'), sv!=null?money(sv):'—'],
+      (calcRpkm()!=null&&isFinite(calcRpkm()))?[tn('Running cost','Biaya operasional'), rp(calcRpkm())+'/km']:null],
+    note:tn(`Spent and saved are calculated from the AC/DC rates you entered per charging session in the Charge tab (billed kWh × rate), plus your fuel fills and maintenance. Saved / mo compares that cost per km with the petrol reference over your average monthly distance.`,
       `"Dipakai" menagih kWh meteran pada tarif pengisian kamu (cocok struk). "Hemat" membandingkan ${curSym()}/km kamu vs ${fc.fuel} ${fc.kml} km/L · ${curSym()} ${fc.price.toLocaleString(curLoc())}/L atas jarak yang benar-benar ditempuh.`)};
 }
 function bCare(){ const BC=DATA.battery_care||{}, lfp=(BC.chemistry||'lfp')==='lfp';
@@ -1626,7 +1737,7 @@ function bFlex(){ const d=DATA, L=d.lifetime||{}, I=d.insights||{}, H=d.health||
   const cards=[[tn('Range now','Jangkauan kini'), d.range_km!=null?fmt(d.range_km)+' km':'—'],
     [tn('Efficiency','Efisiensi'), cons!=null?cons+' kWh/100':'—'],
     [tn('Driven','Ditempuh'), L.km!=null?fmt(L.km)+' km':'—'],
-    [tn('Saved vs petrol','Hemat vs bensin'), sv!=null?money(sv):'—'],
+    [tn('Saved vs petrol / mo','Hemat vs bensin / bln'), sv!=null?money(sv):'—'],
     [tn('CO₂ avoided','CO₂ dihindari'), L.co2_saved!=null?L.co2_saved+' kg':'—'],
     [tn('Battery','Baterai'), H.usable_kwh!=null?H.usable_kwh+' kWh · 100%':'—']];
   const grid=cards.map(c=>`<div class="fc"><b>${c[1]}</b><span>${c[0]}</span></div>`).join('');
@@ -1894,15 +2005,158 @@ $('svcToggle').addEventListener('click',()=>{ const o=$('svcForm').style.display
 // ---- petrol comparison: fuel type + price + economy -> recompute savings (real Pertamina prices) ----
 // Pertamina list prices, Jawa/Bali, as of 1 Jul 2026. Non-subsidised grades move monthly and vary
 // by province — override yours in Settings (it's stored per-browser and wins over these).
-const FUEL_PRESETS={"Pertalite":10000,"Pertamax":16250,"Pertamax Green 95":17000,"Pertamax Turbo":19300,"Dexlite":19700,"Pertamina Dex":21150,"Solar":6800};
+const FUEL_PRESETS={"Octane Euro 5 (Lahore)":385,"Octane Euro 5 (Karachi)":385,"Premier Euro 5":301,"Hi-Cetane Diesel Euro 5":314};
 const FUEL={ get(){ try{return JSON.parse(localStorage.getItem('fuel')||'{}')}catch(e){return{}} }, set(o){ try{localStorage.setItem('fuel',JSON.stringify(o))}catch(e){} } };
-function fuelCfg(){ const f=FUEL.get(), fuel=f.fuel||'Pertamax'; return {fuel, price:f.price||FUEL_PRESETS[fuel]||16250, kml:f.kml||12}; }
-function petrolRpkm(){ const c=fuelCfg(); return c.price/(c.kml||12); }
-function calcSaved(km){ const r=DATA.insights&&DATA.insights.rp_per_km; return (km==null||r==null)?null:Math.max(0,Math.round(km*(petrolRpkm()-r))); }
-(function(){ const c=fuelCfg(); $('fuelSel').value=c.fuel; $('fuelPrice').value=c.price; $('fuelKml').value=c.kml; })();
-$('fuelSel').addEventListener('change',()=>{ const fuel=$('fuelSel').value, price=FUEL_PRESETS[fuel]||16250; $('fuelPrice').value=price; FUEL.set({fuel,price,kml:+$('fuelKml').value||12}); load(false); });
-['fuelPrice','fuelKml'].forEach(id=>$(id).addEventListener('input',()=>{ FUEL.set({fuel:$('fuelSel').value,price:+$('fuelPrice').value||0,kml:+$('fuelKml').value||12}); load(false); }));
 
+const MAINT_COST={ get(){ try{const v=localStorage.getItem('maintTotal'); return v===null?'0':v;}catch(e){return '0'} }, set(v){ try{localStorage.setItem('maintTotal',String(v));}catch(e){} } };
+function autoChargeTotals(){
+  const c=(typeof DATA!=='undefined'&&DATA)?(DATA.charging||{}):{};
+  const seen={}, list=[];
+  (c.history||[]).forEach(h=>{ const k=sessKey(h); if(!seen[k]){seen[k]=1; list.push(h);} });
+  if(c.session){ const k=sessKey(c.session); if(!seen[k]) list.push(c.session); }
+  let ac=0, dc=0, nac=0, ndc=0, acKwh=0, dcKwh=0;
+  list.forEach(s=>{
+    const cost=sessCost(s), kwh=sessKwh(s), t=sessType(s);
+    if(t==='DC'){ dc+=cost; dcKwh+=kwh; ndc++; } else { ac+=cost; acKwh+=kwh; nac++; }
+  });
+  return {ac:Math.round(ac), dc:Math.round(dc), nac, ndc, acKwh, dcKwh, count:list.length};
+}
+function evCostKwh(){ const a=autoChargeTotals(); return a.acKwh>0 ? +(a.ac/a.acKwh).toFixed(2) : 0; }
+function homeChargeTotal(){ return autoChargeTotals().ac; }
+function dcChargeTotal(){ return autoChargeTotals().dc; }
+function maintTotal(){ const n=+(MAINT_COST.get()||0); return Number.isFinite(n)&&n>=0?n:0; }
+function syncCostInputs(){
+  const a=autoChargeTotals();
+  const ht=$('homeChargeTotal'); if(ht) ht.innerHTML='<span class="cur" data-cur>'+curSym()+'</span> '+a.ac.toLocaleString();
+  const dc=$('dcChargeTotal'); if(dc) dc.innerHTML='<span class="cur" data-cur>'+curSym()+'</span> '+a.dc.toLocaleString();
+  const hh=$('homeTotalHint'); if(hh) hh.innerHTML='Auto from <b>'+a.nac+'</b> AC/home session'+(a.nac===1?'':'s')+' &middot; '+Math.round(a.acKwh)+' kWh billed';
+  const dh=$('dcTotalHint'); if(dh) dh.innerHTML='Auto from <b>'+a.ndc+'</b> DC/paid session'+(a.ndc===1?'':'s')+' &middot; '+Math.round(a.dcKwh)+' kWh billed';
+  const ft=fuelTotals(), fuelEl=$('fuelTotal');
+  if(fuelEl) fuelEl.innerHTML='<span class="cur" data-cur>'+curSym()+'</span> '+ft.cost.toLocaleString();
+  const fh=$('fuelTotalHint'); if(fh) fh.innerHTML='Auto from <b>'+ft.count+'</b> petrol fill'+(ft.count===1?'':'s')+' &middot; '+ft.litres+' L';
+}
+const SESS_RATES={ get(){ try{const m=JSON.parse(localStorage.getItem('sessRates')||'{}'); return m&&typeof m==='object'?m:{};}catch(e){return{}} }, save(m){ try{localStorage.setItem('sessRates',JSON.stringify(m));}catch(e){} } };
+function sessKey(o){ const t=String(o.start_dt||o.dt||''); const m=t.match(/(\d{1,2}:\d{2})/); const hm=m?m[1]:t; return hm+'|'+(o.kwh_billed!=null?o.kwh_billed:o.kwh)+'|'+o.soc0+'→'+o.soc1; }
+const SESS_TYPES={ get(){ try{const m=JSON.parse(localStorage.getItem('sessTypes')||'{}'); return m&&typeof m==='object'?m:{};}catch(e){return{}} }, save(m){ try{localStorage.setItem('sessTypes',JSON.stringify(m));}catch(e){} } };
+function sessTypeGuess(o){ return (+((o&&o.avg_kw)||0)>=20 || +((o&&o.peak_kw)||0)>=30) ? 'DC' : 'AC'; }
+function sessType(o){ const m=SESS_TYPES.get(); return m[sessKey(o)] || sessTypeGuess(o); }
+function setSessType(o,t){ const m=SESS_TYPES.get(); m[sessKey(o)]=t; SESS_TYPES.save(m); }
+function sessRateStored(o){ const m=SESS_RATES.get(); const v=m[sessKey(o)]; return (v!==null&&v!==undefined&&v!=='')?+v:null; }
+function sessRate(o){ const r=sessRateStored(o); return (r!==null&&isFinite(r))?r:0; }
+function sessKwh(o){ return +(o.kwh_billed!=null?o.kwh_billed:o.kwh)||0; }
+function sessCost(o){ return sessKwh(o)*sessRate(o); }
+function setSessRate(o,v){ const m=SESS_RATES.get(); const k=sessKey(o); if(v===''||v===null||v===undefined) delete m[k]; else m[k]=v; SESS_RATES.save(m); }
+function effAvg(){ const e=(DATA&&DATA.health&&DATA.health.avg_eff); return (e&&e>50)?e/100:0.89; }
+function avgSessRate(c){
+  c=c||((typeof DATA!=='undefined'&&DATA)?(DATA.charging||{}):{});
+  const byKey={};
+  (c.history||[]).forEach(h=>{ byKey[sessKey(h)]=sessRate(h); });
+  if(c.session) byKey[sessKey(c.session)]=sessRate(c.session);
+  const vals=Object.values(byKey).filter(v=>isFinite(v));
+  return vals.length? vals.reduce((a,b)=>a+b,0)/vals.length : evCostKwh();
+}
+function monthBilledKwh(c){ return (+(c&&c.month_kwh)||0)/effAvg(); }
+function monthCostCustom(c){ return Math.round(monthBilledKwh(c)*avgSessRate(c)); }
+function applyChargeCosts(){
+  const c=(typeof DATA!=='undefined'&&DATA)?(DATA.charging||{}):{};
+  const avg=avgSessRate(c), mcost=monthCostCustom(c);
+  const el=$('chgMonthCost'); if(el) el.textContent=Math.round(mcost/1000)+'k';
+  const note=$('chgMonthCostNote'); if(note) note.innerHTML='Avg session rate '+curSym()+' '+(+avg.toFixed(2))+'/kWh &middot; ~'+Math.round(monthBilledKwh(c))+' kWh billed/mo';
+  const ct=$('calTot'); if(ct) ct.textContent=ct.textContent.replace(/ \u00b7 [^\u00b7]*$/,'')+' \u00b7 '+money(mcost);
+  renderSessRateBox(c);
+}
+function renderSessRateBox(c){ syncCostInputs(); }
+function totalDrivenKm(){ const d=DATA||{}; const L=d.lifetime||{}; return +(L.km||d.odometer||0) || 0; }
+const FUEL_ENTRIES={ get(){ try{const a=JSON.parse(localStorage.getItem('fuelEntries')||'[]'); return Array.isArray(a)?a:[];}catch(e){return[]} }, save(a){ try{localStorage.setItem('fuelEntries',JSON.stringify(a));}catch(e){} } };
+function fuelTotals(){ const e=FUEL_ENTRIES.get(); let L=0,cost=0; e.forEach(x=>{ const l=+x.litres||0; L+=l; cost+=l*(+x.price||0); }); return {count:e.length, litres:+L.toFixed(1), cost:Math.round(cost)}; }
+function fuelCostTotal(){ return fuelTotals().cost; }
+const CAR_FUEL={ get(){ try{const v=localStorage.getItem('carFuelL100'); return v&&+v>0?+v:null;}catch(e){return null} }, set(v){ try{localStorage.setItem('carFuelL100',String(v));}catch(e){} } };
+function fuelEfficiency(){
+  // Actual fuel efficiency while the car runs on petrol: CarLinko cluster reports L/100km
+  // (server.py byte 53 -> data.fuel.l_100), 0 when the engine is off. Remember last live value.
+  const f=(typeof DATA!=='undefined'&&DATA&&DATA.fuel)||{};
+  const live=+f.l_100||0;
+  if(live>0){ CAR_FUEL.set(live); return {kml:+(100/live).toFixed(1), l100:live, source:'from car cluster'}; }
+  const last=CAR_FUEL.get();
+  if(last>0) return {kml:+(100/last).toFixed(1), l100:last, source:'last from car cluster'};
+  // Otherwise measure from logged fuel fills with odometer readings
+  const e=FUEL_ENTRIES.get().filter(x=>(+x.odo)>0 && (+x.litres)>0).sort((a,b)=>(+a.odo)-(+b.odo));
+  let km=0, L=0;
+  for(let i=1;i<e.length;i++){ const d=(+e[i].odo)-(+e[i-1].odo); if(d>0){ km+=d; L+=+e[i].litres; } }
+  if(km>0 && L>0) return {kml:+(km/L).toFixed(1), source:'from your fills', km:Math.round(km), L:+L.toFixed(1)};
+  return null;
+}
+function renderFuelList(){
+  const box=$('fuelList'); if(!box) return;
+  const all=FUEL_ENTRIES.get(), e=all.slice().reverse();
+  box.replaceChildren();
+  if(!e.length){ box.innerHTML='<div class="hint" style="margin:4px 0">No fuel entries yet.</div>'; return; }
+  e.forEach((x,ri)=>{
+    const idx=all.length-1-ri;
+    const row=document.createElement('div'); row.className='hrow'; row.style.marginBottom='6px';
+    row.innerHTML='<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">'+
+      '<span>'+(x.dt||'')+(x.odo?' · '+fmt(+x.odo)+' km':'')+'</span>'+
+      '<span><b>'+x.litres+'</b> L &times; '+curSym()+' '+x.price+'/L = <b>'+curSym()+' '+Math.round(+x.litres*+x.price).toLocaleString()+'</b></span></div>'+
+      '<div style="display:flex;justify-content:flex-end;margin-top:3px"><button type="button" class="fuelDel" style="border:none;background:none;color:var(--faint);font-size:11px;cursor:pointer;text-decoration:underline">Remove</button></div>';
+    row.querySelector('.fuelDel').addEventListener('click',()=>{ const a=FUEL_ENTRIES.get(); a.splice(idx,1); FUEL_ENTRIES.save(a); renderFuelList(); syncCostInputs(); try{load(false);}catch(err){} });
+    box.append(row);
+  });
+}
+function fuelFillPreview(){
+  const L=+($('fuelLitres')?.value||0), P=+($('fuelPriceL')?.value||0), el=$('fuelFillCost');
+  if(el) el.innerHTML = (L>0&&P>0) ? L+' L &times; '+curSym()+' '+P+'/L = <b>'+curSym()+' '+Math.round(L*P).toLocaleString()+'</b>' : '';
+}
+function calcRpkm(){
+  const I=(DATA&&DATA.insights)||{}; const d=DATA||{};
+  const cons=+(I.consumption|| d.wltp_kwh_100 || 14.8);
+  const km = totalDrivenKm();
+  const dc = dcChargeTotal();
+  const maint = maintTotal();
+  const homeRate = evCostKwh();
+  // Home energy cost is estimated from total driven km * consumption at home rate.
+  // DC/paid total and maintenance are cumulative manual totals.
+  // If home rate is 0 (solar), only DC+maintenance count; more EV km driven lowers Rs/km.
+  const a=autoChargeTotals();
+  const homeEnergyCost = homeChargeTotal();
+  const totalCost = homeEnergyCost + dc + maint + fuelCostTotal();
+  if(km>0) return totalCost / km;
+  if(a.count>0) return totalCost>0 ? null : 0;
+  // fallback when no sessions/km yet: rate-only estimate
+  return (cons/100) * homeRate / 0.89;
+}
+
+function fuelCfg(){ const f=FUEL.get(), fuel=f.fuel||'Octane Euro 5 (Lahore)'; return {fuel, price:f.price||FUEL_PRESETS[fuel]||385, kml:f.kml||11}; }
+function petrolRpkm(){ const c=fuelCfg(); return c.price/(c.kml||11); }
+function monthlySaved(){ const I=(DATA&&DATA.insights)||{}, r=calcRpkm();
+  if(I.avg_daily_km==null||r==null||!isFinite(r)) return null;
+  return Math.max(0, Math.round(I.avg_daily_km*30*(petrolRpkm()-r)));
+}
+function calcSaved(km){ return monthlySaved(); }
+(function(){ const c=fuelCfg(); $('fuelSel').value=FUEL_PRESETS[c.fuel]?c.fuel:'Octane Euro 5 (Lahore)'; $('fuelPrice').value=FUEL_PRESETS[$('fuelSel').value]||385; $('fuelKml').value=c.kml||11; const mt=$('maintTotal'); if(mt) mt.value = MAINT_COST.get()||'0'; syncCostInputs(); })();
+$('fuelSel').addEventListener('change',()=>{ const fuel=$('fuelSel').value, price=FUEL_PRESETS[fuel]||385; $('fuelPrice').value=price; FUEL.set({fuel,price,kml:+$('fuelKml').value||11}); load(false); });
+['fuelPrice','fuelKml'].forEach(id=>$(id).addEventListener('input',()=>{ FUEL.set({fuel:$('fuelSel').value,price:+$('fuelPrice').value||0,kml:+$('fuelKml').value||11}); load(false); }));
+const _maintEl=$('maintTotal');
+const _fuelToggle=$('fuelToggle');
+if(_fuelToggle) _fuelToggle.addEventListener('click',()=>{
+  const open=$('fuelPanel').style.display!=='none';
+  $('fuelPanel').style.display=open?'none':'block';
+  _fuelToggle.classList.toggle('open',!open);
+  const p=$('fuelPriceL'); if(!open && p && !p.value) p.value=fuelCfg().price||385;
+});
+['fuelLitres','fuelPriceL'].forEach(id=>{ const el=$(id); if(el) el.addEventListener('input',fuelFillPreview); });
+const _fuelAdd=$('fuelAddBtn');
+if(_fuelAdd) _fuelAdd.addEventListener('click',()=>{
+  const li=$('fuelLitres'), pi=$('fuelPriceL'), oi=$('fuelOdo');
+  const L=+(li?.value||0), P=+(pi?.value||0), odo=+(oi?.value||0);
+  if(!(L>0 && P>0)) return;
+  const now=new Date();
+  const dt=now.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})+' '+now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false});
+  const a=FUEL_ENTRIES.get(); a.push({dt, litres:L, price:P, odo:odo>0?odo:null}); FUEL_ENTRIES.save(a);
+  if(li) li.value=''; if(oi) oi.value='';
+  fuelFillPreview(); renderFuelList(); syncCostInputs();
+  try{load(false);}catch(e){}
+});
+ if(_maintEl) _maintEl.addEventListener('input',()=>{ const v=_maintEl.value; MAINT_COST.set(v===''?'0':v); try{load(false);}catch(e){} });
 // login guard banner: say why the car stopped updating, and let the owner retry once on purpose.
 // Never retried automatically on page load: every refresh/tab would cost a CarLinko login.
 let guardBusy = false, guardMsg = '';
@@ -1980,7 +2234,7 @@ async function load(live){
   const L=d.lifetime||{}, kk=n=>n!=null?Math.round(n/1000)+'k':'—';
   $('lifeSince').textContent = L.since? T('since')+' '+L.since : '';
   $('lifeChg').textContent = L.kwh_billed!=null? L.kwh_billed : '—';
-  $('lifeSpent').textContent = kk(L.cost);
+  $('lifeSpent').textContent = kk(Math.round((L.kwh_billed||0)*avgSessRate()));
   $('lifeKm').textContent = fmt(L.km);
   $('lifeSaved').textContent = kk(calcSaved(L.km));
   drawSpark(d.history);
@@ -2032,23 +2286,48 @@ async function load(live){
   if(c.active){ roll('chgrate', c.rate_kw!=null?c.rate_kw:'—'); roll('chgkwh', c.session_kwh); $('chgsoc').textContent=c.soc!=null?c.soc:'—'; $('chgleft').textContent=c.remaining_min!=null?c.remaining_min:'—'; }
   $('chgWeek').textContent=c.week!=null?c.week:'—';
   $('chgMonthKwh').textContent=c.month_kwh!=null?c.month_kwh:'—';
-  $('chgMonthCost').textContent = c.month_cost? (Math.round(c.month_cost/1000)+'k') : '0';
+  applyChargeCosts();
   const s=c.session;
   $('chgToggle').style.display = s?'flex':'none';
   if(s){
-    $('chgToggleLbl').textContent = s.ongoing? T('Charge curve')+' · '+T('live') : T('Last charge')+' · '+s.start_dt;
+    const nSess=autoChargeTotals().count;
+    $('chgToggleLbl').textContent = 'Charging sessions ('+nSess+') · set rate';
+    if($('chgToggle').classList.contains('open')) $('chgChart').style.display='block';
     drawCharge(s);
     $('csDur').textContent=(s.dur_min!=null?s.dur_min:'—')+'m';
     $('csKwh').textContent=s.kwh!=null?s.kwh:'—';
     $('csAvg').textContent=s.avg_kw!=null?s.avg_kw:'—';
     $('csPeak').textContent=s.peak_kw!=null?s.peak_kw:'—';
     $('csRange').textContent = s.soc0+'% → '+s.soc1+'% · '+s.kwh+' kWh '+tn('into battery','masuk baterai')
-      + (s.kwh_billed!=null?' (~'+s.kwh_billed+' '+tn('billed','tertagih')+')':'') + (s.cost!=null?' · '+money(s.cost):'');
+      + (s.kwh_billed!=null?' (~'+s.kwh_billed+' '+tn('billed','tertagih')+')':'') + ' · '+money(sessCost(s));
+    applyChargeCosts();
     const hh=$('chgHist'); hh.replaceChildren();
-    (c.history||[]).forEach(h=>{ const r=document.createElement('div'); r.className='hrow';
-      const kw = h.kwh_billed!=null? h.kwh_billed : h.kwh;
-      r.innerHTML=`<span>${h.dt} · ${h.soc0}→${h.soc1}%</span><span><b>${kw}</b> kWh · ${money(h.cost)}</span>`;
-      hh.append(r); });
+    const cap=document.createElement('div'); cap.className='hint'; cap.style.margin='2px 0 10px'; cap.textContent='Pick AC or DC and enter Rs/kWh for each session — Home/AC and DC/paid totals update automatically.'; hh.append(cap);
+    (c.history||[]).forEach(h=>{
+      const r=document.createElement('div'); r.className='hrow'; r.style.display='block';
+      const kw = sessKwh(h);
+      const stored = sessRateStored(h);
+      r.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:baseline">'+
+        '<span>'+h.dt+' · '+h.soc0+'→'+h.soc1+'%</span>'+
+        '<span><b>'+kw+'</b> kWh · <b class="hcost">'+money(sessCost(h))+'</b></span></div>'+
+        '<div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:6px;font-size:11px;color:var(--faint)">'+
+        '<select class="histType" style="border:1px solid var(--line);border-radius:6px;padding:4px 6px;font:inherit;font-size:11px;color:var(--tx);background:var(--bg)"><option value="AC">AC</option><option value="DC">DC</option></select>'+
+        '<span class="cur" data-cur>'+curSym()+'</span>'+
+        '<input class="histRate" type="number" inputmode="decimal" min="0" step="0.1" placeholder="0" value="'+(stored!==null?stored:'')+'" style="width:82px;border:1px solid var(--line);border-radius:8px;padding:4px 6px;font:inherit;font-size:12px;color:var(--tx);background:var(--bg);text-align:right">'+
+        ' /kWh</div>';
+      const inp=r.querySelector('.histRate'); inp.dataset.key=sessKey(h); r.dataset.key=sessKey(h);
+      const typ=r.querySelector('.histType'); if(typ) typ.value=sessType(h);
+      inp.addEventListener('input',()=>{
+        const m=SESS_RATES.get(); if(inp.value==='') delete m[inp.dataset.key]; else m[inp.dataset.key]=inp.value; SESS_RATES.save(m);
+        r.querySelector('.hcost').textContent=money(sessCost(h));
+        applyChargeCosts();
+        const sh1=$('insRpkm'); if(sh1) sh1.textContent=rp(calcRpkm());
+        try{ load(false); }catch(e){}
+
+      });
+      if(typ) typ.addEventListener('change',()=>{ setSessType(h,typ.value); try{load(false);}catch(e){} });
+      hh.append(r);
+    });
   } else { $('chgChart').style.display='none'; $('chgToggle').classList.remove('open'); }
   // trips
   // outings (fragments parked <20 min apart folded server-side, same as v2's day card);
@@ -2067,10 +2346,27 @@ async function load(live){
   // insights
   const I=d.insights||{}, k=n=>Math.round(n/1000)+'k';
   $('insCons').textContent = I.consumption!=null? I.consumption+' kWh/100':'';
-  $('insRpkm').textContent = I.rp_per_km!=null? money(I.rp_per_km) : '—';
-  const msave=(I.avg_daily_km!=null&&I.rp_per_km!=null)?Math.max(0,Math.round(I.avg_daily_km*30*(petrolRpkm()-I.rp_per_km))):null;
-  $('insRpkmR').innerHTML = I.month_cost_est!=null
-    ? ('≈ '+curSym()+' '+k(I.month_cost_est)+' / '+T('mo')+'<br>'+T('saves')+' <b>~'+curSym()+' '+(msave!=null?k(msave):'—')+'</b> '+T('vs petrol')) : '—';
+  const fe=fuelEfficiency(), ft=fuelTotals(), cf=d.fuel||{};
+  if($('fuelEff')) $('fuelEff').textContent = fe?fe.kml:'—';
+  if($('fuelEffNote')) $('fuelEffNote').textContent = fe
+    ? (fe.kml+' km/L · '+fe.source+(fe.l100?' ('+fe.l100+' L/100km)':(fe.km?' ('+fe.km+' km / '+fe.L+' L)':''))+(cf.pct!=null?' · tank '+cf.pct+'%':''))
+    : 'Car has not reported fuel use yet (engine on petrol) · log fills with odometer in Charge tab';
+  if($('fuelToggle')) $('fuelToggle').style.display='flex';
+  if($('fuelToggleLbl')) $('fuelToggleLbl').textContent='Fuel fills ('+ft.count+') · add entry';
+  renderFuelList(); syncCostInputs();
+  const _rpkm = calcRpkm();
+  $('insRpkm').textContent = (_rpkm!=null && isFinite(_rpkm))? money(_rpkm) : '—';
+  const _monthCost = (I.avg_daily_km!=null && _rpkm!=null) ? Math.round(I.avg_daily_km*30*_rpkm) : null;
+  const msave=(I.avg_daily_km!=null&&_rpkm!=null)?Math.max(0,Math.round(I.avg_daily_km*30*(petrolRpkm()-_rpkm))):null;
+  const _km = totalDrivenKm();
+  const _costBits = [];
+  _costBits.push(T('home')+' '+curSym()+' '+evCostKwh()+'/kWh');
+  if(dcChargeTotal()>0) _costBits.push('DC '+curSym()+' '+kfmt(dcChargeTotal()));
+  if(fuelCostTotal()>0) _costBits.push('fuel '+curSym()+' '+kfmt(fuelCostTotal()));
+  if(maintTotal()>0) _costBits.push(T('maint')+' '+curSym()+' '+kfmt(maintTotal()));
+  $('insRpkmR').innerHTML = (_km>0 || I.avg_daily_km!=null)
+    ? ('≈ '+curSym()+' '+(_monthCost!=null?k(_monthCost):'—')+' / '+T('mo')+'<br>'+T('saves')+' <b>~'+curSym()+' '+(msave!=null?k(msave):'—')+'</b> '+T('vs petrol')+'<br><span style="opacity:.75">'+_costBits.join(' · ')+'</span>')
+    : ('<span style="opacity:.75">'+T('Set charging/maintenance cost in Settings')+'</span>');
   $('insDays').textContent = I.days_to_charge!=null? I.days_to_charge : '—';
   $('insDaysR').innerHTML = (I.avg_daily_km!=null? T('drives')+' ~<b>'+I.avg_daily_km+' km</b>/'+T('day'):'')
     + (d.range_km!=null? '<br>'+d.range_km+' km '+T('left now'):'');
@@ -2134,6 +2430,16 @@ setInterval(()=>{ if(!document.hidden) load(); }, 5000);  // the box streams the
                                                        // just re-read its always-fresh DB every 5s ->
                                                        // live screen, zero extra load on CarLinko
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) load(); });
+
+const logoutBtn = $('logoutBtn');
+if(logoutBtn) logoutBtn.addEventListener('click', async ()=>{
+  logoutBtn.disabled=true; logoutBtn.textContent='Signing out…';
+  try{ await fetch('/api/logout', {method:'POST'}); }catch(e){}
+  try{ localStorage.clear(); sessionStorage.clear(); }catch(e){}
+  try{ document.cookie='sid=; Path=/; Max-Age=0; SameSite=Lax'; }catch(e){}
+  location.replace('/login.html');
+});
+
 </script>
 </body>
 </html>
