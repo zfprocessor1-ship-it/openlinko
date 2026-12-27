@@ -1824,7 +1824,7 @@ def _geocode(q):
         except Exception: r = None
     if not r:                                          # OSM fallback (no key / Google miss)
         d = _http_get("https://nominatim.openstreetmap.org/search",
-                      {"q": q, "format": "json", "countrycodes": "id", "limit": 1})
+                      {"q": q, "format": "json", "countrycodes": "pk", "limit": 1})
         r = (float(d[0]["lat"]), float(d[0]["lon"]), d[0]["display_name"]) if d else None
         if not r:
             try:
@@ -1927,11 +1927,11 @@ def _coord_at_km(geom, target_km):
 
 def _photon(q, limit=6):
     d = _http_get("https://photon.komoot.io/api/",
-                  {"q": q, "limit": limit, "bbox": "95,-11,141,6", "lang": "en"})  # Indonesia bbox
+                  {"q": q, "limit": limit, "bbox": "60.5,23.5,77.5,37.5", "lang": "en"})  # Pakistan bbox
     out = []
     for f in d.get("features", []):
         p = f.get("properties", {}); c = f["geometry"]["coordinates"]
-        if p.get("countrycode") and p["countrycode"] != "ID":
+        if p.get("countrycode") and str(p["countrycode"]).upper() != "PK":
             continue
         nm = p.get("name") or ""
         parts = [p.get(k) for k in ("street", "district", "city", "county", "state") if p.get(k)]
@@ -1952,7 +1952,7 @@ def _suggest(q, limit=6):
     except Exception: pass
     try:
         d = _http_get("https://nominatim.openstreetmap.org/search",
-                      {"q": q, "format": "json", "countrycodes": "id", "limit": limit, "addressdetails": 0})
+                      {"q": q, "format": "json", "countrycodes": "pk", "limit": limit, "addressdetails": 1})
         res += [{"name": x["display_name"], "lat": float(x["lat"]), "lon": float(x["lon"])} for x in d]
     except Exception: pass
     seen, out = set(), []
@@ -2529,6 +2529,11 @@ class H(BaseHTTPRequestHandler):
                                "or try another region (" + REGIONS_HINT + ").")
                 self._send(200, json.dumps({"ok": False, "error": msg[:160]}).encode(), "application/json")
             return
+        if path == "/api/logout":
+            hdr = {"Set-Cookie": "sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0"}
+            self._send(200, b'{"ok":true}', "application/json", hdr)
+            return
+
         if path == "/api/unlock":                          # re-enter the dashboard password to get a session
             try:
                 n = int(self.headers.get("Content-Length") or 0)
