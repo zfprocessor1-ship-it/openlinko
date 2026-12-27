@@ -231,13 +231,30 @@ CHG_LOOKBACK = 900 # window (s) to spot an ongoing charge from a SoC rise. SoC i
                    # slow AC charge won't tick a whole percent between two polls -- comparing the
                    # latest reading to the *prior* one reads "flat" and drops us out of real-time
                    # mid-charge. Compare to the window's low instead, which still sees the gain.
+_sleep_h = _C.get("sleep_after_parked_hours")
+_sleep_m = _C.get("sleep_after_parked_min")
+SLEEP_AFTER_PARKED_S = 0
+if _sleep_m is not None:
+    try: SLEEP_AFTER_PARKED_S = max(0, float(_sleep_m)) * 60
+    except Exception: SLEEP_AFTER_PARKED_S = 0
+elif _sleep_h is not None:
+    try: SLEEP_AFTER_PARKED_S = max(0, float(_sleep_h)) * 3600
+    except Exception: SLEEP_AFTER_PARKED_S = 0
+# 0 = never sleep. When set (e.g. 30 min), stop active logging after the car has been parked/idle
+# for that long to avoid waking the car/telematics module. Dashboard stays up (shows last data).
+SLEEP_CHECK_S = max(0, float(_C.get("sleep_check_hours") if _C.get("sleep_check_hours") is not None else 6)) * 3600
+# In deep sleep, do ONE cloud status check every N hours (default 6h = 4/day) and wake only if
+# the car moved or started charging. Set sleep_check_hours=0 for literally zero background contact
+# (logger exits completely; restart it from Railway Console when you want fresh data).
 
 def adaptive_loop(conn):
-    print(f"adaptive logging to {os.path.abspath(DB)}  (active={ACTIVE}s / parked={PARK}s / dark={OFFLINE_SLOW}s)")
+    _sleep_label = f"{int(SLEEP_AFTER_PARKED_S/60)}min" if SLEEP_AFTER_PARKED_S and SLEEP_AFTER_PARKED_S % 3600 else (f"{SLEEP_AFTER_PARKED_S/3600:g}h" if SLEEP_AFTER_PARKED_S else "off")
+    print(f"adaptive logging to {os.path.abspath(DB)}  (active={ACTIVE}s / parked={PARK}s / dark={OFFLINE_SLOW}s / sleep_after_parked={_sleep_label})")
     active_until = 0.0
     last_odo = None
     soc_hist = []      # (ts, soc) within CHG_LOOKBACK, to spot a slow charge the prior frame can't
     miss = 0
+    last_active = time.time()   # last time we saw driving/charging evidence
     while True:
         try:
             st = poll_once(conn)
@@ -245,6 +262,7 @@ def adaptive_loop(conn):
         except Exception as e:
             print("poll error:", repr(e)); st = None
         now = time.time()
+        driving = False
         if st:
             miss = 0
             soc = st.get("battery"); odo = st.get("odo_guess")
@@ -264,7 +282,38 @@ def adaptive_loop(conn):
         # the charge ends (or the car unplugs) the low catches up within CHG_LOOKBACK and releases.
         soc_hist = [(t, s) for (t, s) in soc_hist if now - t <= CHG_LOOKBACK]
         charging = bool(soc_hist) and soc_hist[-1][1] > min(s for _t, s in soc_hist)
-        awake = charging or time.time() < active_until
+        awake = charging or driving or time.time() < active_until
+        if awake:
+            last_active = now
+        elif SLEEP_AFTER_PARKED_S > 0 and (now - last_active) >= SLEEP_AFTER_PARKED_S:
+            if SLEEP_CHECK_S <= 0:
+                print(f"parked/idle for {int((now-last_active)/60)} min -> stopping logger completely to reduce 12V drain. Restart the logger from Railway Console to resume.")
+                return
+            print(f"parked/idle for {int((now-last_active)/60)} min -> deep sleep (one status check every {SLEEP_CHECK_S/3600:g}h)")
+            while True:
+                time.sleep(SLEEP_CHECK_S)
+                try:
+                    st2 = poll_once(conn); conn.commit()
+                except Exception as e:
+                    print("sleep check error:", repr(e)); continue
+                now = time.time()
+                if not st2:
+                    print("sleep check: car offline -> staying asleep")
+                    continue
+                odo2 = st2.get("odo_guess"); soc2 = st2.get("battery")
+                moving = bool(st2.get("unlocked")) or (last_odo is not None and odo2 is not None and odo2 > last_odo)
+                if soc2 is not None:
+                    soc_hist.append((now, soc2))
+                soc_hist = [(t, sv) for (t, sv) in soc_hist if now - t <= CHG_LOOKBACK]
+                chg2 = bool(soc_hist) and soc_hist[-1][1] > min(sv for _t, sv in soc_hist)
+                if moving or chg2:
+                    print("sleep check: car active again -> resuming live logging")
+                    last_active = now
+                    last_odo = odo2 if odo2 is not None else last_odo
+                    active_until = now + HOLD
+                    break
+                print(f"sleep check: still parked (batt={soc2}%) -> staying asleep")
+            continue
         if awake:                                      # on the road or plugged in -> near real-time.
             delay = ACTIVE                             # a momentary empty frame here is a transient WS
         elif miss >= OFFLINE_AFTER:                    # hiccup (car still awake), so we stay fast.
