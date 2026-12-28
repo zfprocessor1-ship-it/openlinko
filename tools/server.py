@@ -1568,6 +1568,18 @@ def _summary():
     regen_day = day_regen(data, resync_skip)          # SoC rises: nets out against the drops
     regen_kw = day_regen_kw(data)                     # what the car reports as regen, for display
     km_day = km_by_day(data, resync_skip)
+    # fuel/electric split from the car's own reported ranges (PHEV): EV range (b29-30) and fuel range (b70-71).
+    ev_drop, fuel_drop = {}, {}
+    is_phev = POWERTRAIN == 'phev' or any((d2.get('fuel_pct') or d2.get('fuel_l_100')) for _t,_d,d2 in data)
+    for i in range(1, len(data)):
+        ts0, _dt0, d0 = data[i-1]; ts1, _dt1, d1 = data[i]
+        if ts1-ts0 > MAX_PAIR_GAP: continue
+        ev0,ev1 = d0.get('range_km'), d1.get('range_km')
+        fr0,fr1 = d0.get('headline_range_km'), d1.get('headline_range_km')
+        k=time.strftime('%Y-%m-%d', time.localtime(ts0))
+        if ev0 is not None and ev1 is not None and ev0>ev1: ev_drop[k]=ev_drop.get(k,0)+(ev0-ev1)
+        # headline_range is fuel range on PHEV; avoid double-counting on BEV where it's the EV headline.
+        if is_phev and fr0 is not None and fr1 is not None and fr0>fr1: fuel_drop[k]=fuel_drop.get(k,0)+(fr0-fr1)
     today = time.strftime("%Y-%m-%d")
     week  = time.strftime("%Y-W%W")
     month = time.strftime("%Y-%m")
@@ -1587,9 +1599,15 @@ def _summary():
         r = regen_day.get(day, 0.0)
         # headline = net of regen; *_hu = drops only, the way the head unit counts (22.6 vs 13.3
         # on the Puncak round trip)
+        ev_km = ev_drop.get(day, 0)
+        fuel_km = fuel_drop.get(day, 0)
+        vals=[d2.get('fuel_l_100') for _t,_d,d2 in data if time.strftime('%Y-%m-%d', time.localtime(_t))==day and (d2.get('fuel_l_100') or 0)>0]
+        l100 = (sum(vals)/len(vals)) if vals else None
+        fuel_l = round(fuel_km * (l100 or (100.0/max(1.0,PETROL_KM_L))) / 100.0, 2) if fuel_km>0 else 0.0
         series.append({"day": day[5:], "km": km, "kwh": round(max(0.0, u - r), 1),
                        "eff": net_eff(u, r, km, eff), "kwh_hu": round(u, 1), "eff_hu": eff,
-                       "regen": round(regen_kw.get(day, 0.0), 1)})
+                       "regen": round(regen_kw.get(day, 0.0), 1),
+                       "ev_km": ev_km, "fuel_km": fuel_km, "fuel_l": fuel_l})
     out["history"] = series
     res = analyze(data, trips_all, net_day(kwh_day, regen_day))
     out["battery_kwh"] = res["battery_kwh"]
@@ -1690,6 +1708,18 @@ def month_history(month):
     regen_day = day_regen(data, resync_skip)          # SoC rises: nets out against the drops
     regen_kw = day_regen_kw(data)                     # what the car reports as regen, for display
     km_day = km_by_day(data, resync_skip)
+    # fuel/electric split from the car's own reported ranges (PHEV): EV range (b29-30) and fuel range (b70-71).
+    ev_drop, fuel_drop = {}, {}
+    is_phev = POWERTRAIN == 'phev' or any((d2.get('fuel_pct') or d2.get('fuel_l_100')) for _t,_d,d2 in data)
+    for i in range(1, len(data)):
+        ts0, _dt0, d0 = data[i-1]; ts1, _dt1, d1 = data[i]
+        if ts1-ts0 > MAX_PAIR_GAP: continue
+        ev0,ev1 = d0.get('range_km'), d1.get('range_km')
+        fr0,fr1 = d0.get('headline_range_km'), d1.get('headline_range_km')
+        k=time.strftime('%Y-%m-%d', time.localtime(ts0))
+        if ev0 is not None and ev1 is not None and ev0>ev1: ev_drop[k]=ev_drop.get(k,0)+(ev0-ev1)
+        # headline_range is fuel range on PHEV; avoid double-counting on BEV where it's the EV headline.
+        if is_phev and fr0 is not None and fr1 is not None and fr0>fr1: fuel_drop[k]=fuel_drop.get(k,0)+(fr0-fr1)
     trips_day = {}                                      # day -> outings (fold_outings), oldest first
     for o in fold_outings(trips):
         k = time.strftime("%Y-%m-%d", time.localtime(o["start_ts"]))
@@ -1719,11 +1749,17 @@ def month_history(month):
         c = chg.get(k)
         r = regen_day.get(k, 0.0)
         rk = regen_kw.get(k, 0.0)
+        ev_km = ev_drop.get(k, 0)
+        fuel_km = fuel_drop.get(k, 0)
+        vals=[d2.get('fuel_l_100') for _t,_d,d2 in data if time.strftime('%Y-%m-%d', time.localtime(_t))==k and (d2.get('fuel_l_100') or 0)>0]
+        l100 = (sum(vals)/len(vals)) if vals else None
+        fuel_l = round(fuel_km * (l100 or (100.0/max(1.0,PETROL_KM_L))) / 100.0, 2) if fuel_km>0 else 0.0
         days.append({"d": day, "km": km, "kwh": round(max(0.0, u - r), 1),
                      "eff": net_eff(u, r, km, eff), "kwh_hu": round(u, 1), "eff_hu": eff,
                      "regen": round(rk, 1),
                      "chg_kwh": round(c["kwh"], 1) if c else 0,
                      "chg_cost": round(c["cost"]) if c else 0,
+                     "ev_km": ev_km, "fuel_km": fuel_km, "fuel_l": fuel_l,
                      "trips": trips_day.get(k, []),
                      "charges": c["list"] if c else []})
     # month efficiency only over days that pass the same gate, so one bad day cannot skew it
