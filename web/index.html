@@ -797,6 +797,8 @@
         <span class="fuelin"><span class="cur" data-cur>Rs</span> <input id="fuelPriceL" type="number" inputmode="decimal" min="0" step="0.1" placeholder="385"> /L</span></div>
       <div class="setrow"><span class="sl">Odometer (optional)</span>
         <span class="fuelin"><input id="fuelOdo" type="number" inputmode="numeric" min="0" step="1" placeholder="km"> km</span></div>
+      <div class="setrow"><span class="sl">Tank size (for % used)</span>
+        <span class="fuelin"><input id="fuelTank" type="number" inputmode="decimal" min="1" step="1" placeholder="60"> L</span></div>
       <div class="sub" id="fuelFillCost" style="text-align:right;margin-top:-4px;margin-bottom:10px"></div>
       <button type="button" class="tpbtn" id="fuelAddBtn">Add fuel entry</button>
       <div id="fuelList" style="margin-top:12px"></div>
@@ -1084,17 +1086,29 @@ function dayChargeInfo(x,month){
 }
 function bCalDay(x,month){ const [y,m]=month.split('-').map(Number);
   const I=(DATA.insights||{}), cons=I.consumption||DATA.wltp_kwh_100||14.8;
-  const measured=x.eff!=null, kwh=measured? x.kwh : (x.km? x.km*cons/100 : 0);
+  const measured=x.eff!=null;
+  const evKwh = measured? +x.kwh : (x.km? +(x.km*cons/100).toFixed(2) : 0);
+  const evRange = +x.ev_km || 0;
+  const fuelRange = +x.fuel_km || 0;
+  const fuelL = +x.fuel_l || 0;
+  const evCost = evKwh * evCostKwh();
+  const fuelCost = fuelL * fuelAvgPerL();
   const dt=new Date(y,m-1,x.d).toLocaleDateString(lang==='id'?'id-ID':'en-US',{weekday:'short',day:'numeric',month:'short'});
   const ci=dayChargeInfo(x,month), rpk=calcRpkm();
-  const cost=ci.count>0 ? ci.cost : (x.km&&rpk!=null&&isFinite(rpk)? Math.round(x.km*rpk) : null);
+  // Cost based on actual energy/fuel used that day; fall back to running-cost estimate when no split available.
+  let cost = (evCost + fuelCost) > 0 ? Math.round(evCost + fuelCost) : null;
+  if(cost==null && ci.count>0) cost = ci.cost;
+  if(cost==null && x.km && rpk!=null && isFinite(rpk)) cost = Math.round(x.km*rpk);
+  const rows=[[tn('Distance','Jarak'), fmt(x.km)+' km']];
+  if(x.km) rows.push([measured?tn('EV energy used','Energi EV dipakai'):tn('EV energy (est.)','Energi EV (estimasi)'), (measured?evKwh:evKwh.toFixed(1))+' kWh'+(evRange? ' · '+evRange+' km EV range':'')]);
+  if(fuelL>0 || fuelRange>0) rows.push([tn('Fuel used (est.)','Bensin terpakai (estimasi)'), (fuelL>0? fuelL.toFixed(2)+' L':'—')+(fuelRange? ' · '+fuelRange+' km fuel range':'')+(fuelCost? ' · '+curSym()+' '+Math.round(fuelCost).toLocaleString():'')]);
+  if(measured) rows.push([tn('EV efficiency','Efisiensi EV'), x.eff+' kWh/100km']);
+  if(cost!=null) rows.push([tn('Cost (est.)','Biaya (estimasi)'), rp(cost)+( (fuelL>0||evKwh>0)? ' ('+(evKwh>0?curSym()+' '+Math.round(evCost).toLocaleString()+' EV':'')+((evKwh>0&&fuelL>0)?' + ':'')+(fuelL>0?curSym()+' '+Math.round(fuelCost).toLocaleString()+' fuel':'')+')':'' )]);
+  if(x.chg_kwh) rows.push([tn('Charged','Diisi'), ci.kwh+' kWh billed × '+curSym()+' '+(+ci.rate.toFixed(2))+'/kWh = '+money(ci.cost)]);
   return {title:dt, lead: x.km? tn('A breakdown of that day.','Rincian hari itu.'):tn('No distance logged that day.','Tak ada jarak tercatat hari itu.'),
-    rows:[[tn('Distance','Jarak'), fmt(x.km)+' km'],
-      x.km?[measured?tn('Energy used','Energi dipakai'):tn('Energy (est.)','Energi (estimasi)'), (measured?kwh:kwh.toFixed(1))+' kWh']:null,
-      measured?[tn('Efficiency','Efisiensi'), x.eff+' kWh/100km']:null,
-      cost!=null?[tn('Cost (your rates)','Biaya (tarif kamu)'), rp(cost)]:null,
-      x.chg_kwh?[tn('Charged','Diisi'), ci.kwh+' kWh billed &times; '+curSym()+' '+(+ci.rate.toFixed(2))+'/kWh = '+money(ci.cost)]:null],
-    note: x.km&&!measured? tn('SoC too coarse to measure this short a day.','SoC terlalu kasar untuk hari sependek ini.'):null };
+    rows,
+    note: (x.km||x.chg_kwh)? tn('EV energy from SoC drop; fuel from the car-reported fuel-range drop when the engine ran. Charging cost uses your entered session rates.','Energi EV dari penurunan SoC; bensin dari penurunan jangkauan bensin saat mesin menyala. Biaya pengisian memakai tarif sesi yang kamu masukkan.')
+              : tn('No distance logged that day.','Tak ada jarak tercatat hari itu.') };
 }
 $('themeSeg').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return; theme=b.dataset.v; try{localStorage.setItem('theme',theme)}catch(e){} applyTheme(); syncSeg(); buzz(8); });
 $('langSeg').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return; lang=b.dataset.v; try{localStorage.setItem('lang',lang)}catch(e){} applyLang(); syncSeg(); buzz(8); load(false); });
@@ -1570,7 +1584,7 @@ function bRpkm(){ const I=DATA.insights||{}, fc=fuelCfg(); const km=totalDrivenK
       [tn('Home / AC charging total','Total isi daya AC / rumah'), curSym()+' '+kfmt(Math.round(homeEnergyCost))],
       [tn('Avg AC session rate','Rata-rata tarif AC'), curSym()+' '+(+evCostKwh().toFixed(2))+' / kWh'],
       [tn('DC / paid charging total','Total isi daya DC / berbayar'), curSym()+' '+kfmt(dcChargeTotal())],
-      [tn('Total fuel cost','Total biaya bensin'), curSym()+' '+kfmt(fuelCostTotal())],
+      [tn('Total fuel cost (used)','Total biaya bensin (terpakai)'), curSym()+' '+kfmt(fuelConsumedCost()) + (function(){ const ft=fuelTotals(),tank=FUEL_TANK.get(),pct=+(DATA&&DATA.fuel&&DATA.fuel.pct); if(!(ft.litres>0&&tank>0&&pct>=0&&pct<=100)) return ''; const remain=Math.max(0,Math.min(tank,tank*pct/100)); const used=Math.max(0,ft.litres-remain); return ' <span class="muted" style="font-size:11px">(~'+used.toFixed(1)+'/'+ft.litres+' L used)</span>'; })()],
       [tn('Fuel efficiency (actual)','Efisiensi bensin (aktual)'), (function(){const fe=fuelEfficiency(); return fe? fe.kml+' km/L ('+fe.source+')':'—';})()],
       [tn('Petrol reference (savings)','Referensi bensin (hemat)'), fuelCfg().kml+' km/L'],
       [tn('Maintenance total','Total perawatan'), curSym()+' '+kfmt(maintTotal())],
@@ -1685,16 +1699,22 @@ function bSpeed(){ const d=DATA;
 }
 function bDay(i){ const d=DATA, h=(d.history||[])[i]; if(!h) return null;
   const I=d.insights||{}, cons=I.consumption||d.wltp_kwh_100||14.8;
-  const measured = h.eff!=null;                       // server keeps eff only if believable (9-30)
-  const kwh = measured? h.kwh : (h.km? h.km*cons/100 : 0);
-  const _rpkmCost=calcRpkm(); const cost=(h.km&&_rpkmCost!=null&&isFinite(_rpkmCost))? h.km*_rpkmCost : null;
+  const measured = h.eff!=null;
+  const evKwh = measured? h.kwh : (h.km? +(h.km*cons/100).toFixed(2) : 0);
+  const evRange = +h.ev_km || 0;
+  const fuelRange = +h.fuel_km || 0;
+  const fuelL = +h.fuel_l || 0;
+  const evCost = evKwh * evCostKwh();
+  const fuelCost = fuelL * fuelAvgPerL();
+  const cost = (evCost + fuelCost) > 0 ? Math.round(evCost + fuelCost) : ((h.km&&calcRpkm()!=null&&isFinite(calcRpkm()))? Math.round(h.km*calcRpkm()) : null);
+  const rows=[[tn('Distance','Jarak'), fmt(h.km)+' km']];
+  if(h.km){ rows.push([measured?tn('EV energy used','Energi EV dipakai'):tn('EV energy (est.)','Energi EV (estimasi)'), evKwh+' kWh'+(evRange? ' · '+evRange+' km':'' )]); }
+  if(fuelL>0 || fuelRange>0){ rows.push([tn('Fuel used (est.)','Bensin terpakai (estimasi)'), (fuelL>0? fuelL.toFixed(2)+' L':'—')+(fuelRange? ' · '+fuelRange+' km':'' )+(fuelCost? ' · '+curSym()+' '+Math.round(fuelCost).toLocaleString():'')]); }
+  if(measured) rows.push([tn('EV efficiency','Efisiensi EV'), h.eff+' kWh/100km']);
+  if(cost!=null) rows.push([tn('Cost (est.)','Biaya (estimasi)'), rp(cost)]);
   return {title:h.day+' · '+tn('driving','berkendara'), lead: h.km? tn('A breakdown of that day.','Rincian hari itu.'):tn('No distance logged that day.','Tak ada jarak tercatat hari itu.'),
-    rows:[[tn('Distance','Jarak'), fmt(h.km)+' km'],
-      h.km?[measured?tn('Energy used','Energi dipakai'):tn('Energy (est.)','Energi (estimasi)'), (measured?kwh:kwh.toFixed(1))+' kWh']:null,
-      measured?[tn('Efficiency','Efisiensi'), h.eff+' kWh/100km']:null,
-      cost!=null?[tn('Cost (est.)','Biaya (estimasi)'), rp(cost)]:null],
-    note: h.km? (measured ? tn(`Energy measured from the SoC drop; cost at ${rp(_rpkmCost)}/km.`,`Energi diukur dari penurunan SoC; biaya ${rp(_rpkmCost)}/km.`)
-                          : tn(`Estimated at ${cons} kWh/100km · ${rp(_rpkmCost)}/km (SoC too coarse to measure this short a day).`,`Diperkirakan ${cons} kWh/100km · ${rp(_rpkmCost)}/km (SoC terlalu kasar untuk hari sependek ini).`))
+    rows,
+    note: h.km? tn(`EV from SoC drop; fuel from the car's fuel-range drop (engine use). Cost uses your home kWh rate and average fuel price.`,`EV dari penurunan SoC; bensin dari penurunan jangkauan bensin mobil. Biaya memakai tarif kWh rumah dan harga bensin rata-rata.`)
               : tn(`Either you didn't drive, or the car was offline (basement / poor signal).`,`Kamu tidak berkendara, atau mobil offline (basement / sinyal buruk).`)};
 }
 function bLife(){ const L=DATA.lifetime||{}, I=DATA.insights||{}, sv=calcSaved(L.km), fc=fuelCfg();
@@ -2072,6 +2092,20 @@ function totalDrivenKm(){ const d=DATA||{}; const L=d.lifetime||{}; return +(L.k
 const FUEL_ENTRIES={ get(){ try{const a=JSON.parse(localStorage.getItem('fuelEntries')||'[]'); return Array.isArray(a)?a:[];}catch(e){return[]} }, save(a){ try{localStorage.setItem('fuelEntries',JSON.stringify(a));}catch(e){} } };
 function fuelTotals(){ const e=FUEL_ENTRIES.get(); let L=0,cost=0; e.forEach(x=>{ const l=+x.litres||0; L+=l; cost+=l*(+x.price||0); }); return {count:e.length, litres:+L.toFixed(1), cost:Math.round(cost)}; }
 function fuelCostTotal(){ return fuelTotals().cost; }
+const FUEL_TANK={ get(){ try{const v=+(localStorage.getItem('fuelTankL')||0); return v>0?v:60;}catch(e){return 60} }, set(v){ try{localStorage.setItem('fuelTankL',String(v||60));}catch(e){} } };
+function fuelConsumedCost(){
+  // Count fuel that was actually consumed, not fuel still sitting in the tank.
+  // Tank level is the car's live reading (fuel.pct). If unavailable, fall back to total logged cost.
+  const t=fuelTotals(), tank=FUEL_TANK.get();
+  const f=(typeof DATA!=='undefined'&&DATA&&DATA.fuel)||{};
+  const pct=+f.pct;
+  if(!(tank>0) || !(pct>=0) || pct>100 || !(t.litres>0)) return t.cost;
+  const remain = Math.max(0, Math.min(tank, tank*pct/100));
+  const usedL = Math.max(0, t.litres - remain);
+  const avgPerL = t.cost / t.litres;
+  return Math.round(usedL * avgPerL);
+}
+function fuelAvgPerL(){ const t=fuelTotals(); return t.litres>0 ? t.cost/t.litres : (fuelCfg().price||385); }
 const CAR_FUEL={ get(){ try{const v=localStorage.getItem('carFuelL100'); return v&&+v>0?+v:null;}catch(e){return null} }, set(v){ try{localStorage.setItem('carFuelL100',String(v));}catch(e){} } };
 function fuelEfficiency(){
   // Actual fuel efficiency while the car runs on petrol: CarLinko cluster reports L/100km
@@ -2125,7 +2159,7 @@ function calcRpkm(){
   // If home rate is 0 (solar), only DC+maintenance count; more EV km driven lowers Rs/km.
   const a=autoChargeTotals();
   const homeEnergyCost = homeChargeTotal();
-  const totalCost = homeEnergyCost + dc + maint + fuelCostTotal();
+  const totalCost = homeEnergyCost + dc + maint + fuelConsumedCost();
   if(km>0) return totalCost / km;
   if(a.count>0) return totalCost>0 ? null : 0;
   // fallback when no sessions/km yet: rate-only estimate
@@ -2139,10 +2173,10 @@ function monthlySaved(){ const I=(DATA&&DATA.insights)||{}, r=calcRpkm();
   return Math.max(0, Math.round(I.avg_daily_km*30*(petrolRpkm()-r)));
 }
 function calcSaved(km){ return monthlySaved(); }
-(function(){ const c=fuelCfg(); $('fuelSel').value=FUEL_PRESETS[c.fuel]?c.fuel:'Octane Euro 5 (Lahore)'; $('fuelPrice').value=FUEL_PRESETS[$('fuelSel').value]||385; $('fuelKml').value=c.kml||11; const mt=$('maintTotal'); if(mt) mt.value = MAINT_COST.get()||'0'; syncCostInputs(); })();
+(function(){ const c=fuelCfg(); $('fuelSel').value=FUEL_PRESETS[c.fuel]?c.fuel:'Octane Euro 5 (Lahore)'; $('fuelPrice').value=FUEL_PRESETS[$('fuelSel').value]||385; $('fuelKml').value=c.kml||11; const mt=$('maintTotal'); if(mt) mt.value = MAINT_COST.get()||'0'; const tk=$('fuelTank'); if(tk) tk.value=FUEL_TANK.get(); syncCostInputs(); })();
 $('fuelSel').addEventListener('change',()=>{ const fuel=$('fuelSel').value, price=FUEL_PRESETS[fuel]||385; $('fuelPrice').value=price; FUEL.set({fuel,price,kml:+$('fuelKml').value||11}); load(false); });
 ['fuelPrice','fuelKml'].forEach(id=>$(id).addEventListener('input',()=>{ FUEL.set({fuel:$('fuelSel').value,price:+$('fuelPrice').value||0,kml:+$('fuelKml').value||11}); load(false); }));
-const _maintEl=$('maintTotal');
+const _maintEl=$('maintTotal'); const _fuelTank=$('fuelTank'); if(_fuelTank) _fuelTank.addEventListener('input',()=>{ FUEL_TANK.set(+_fuelTank.value||60); try{load(false);}catch(e){} });
 const _fuelToggle=$('fuelToggle');
 if(_fuelToggle) _fuelToggle.addEventListener('click',()=>{
   const open=$('fuelPanel').style.display!=='none';
@@ -2363,9 +2397,17 @@ async function load(live){
   $('insCons').textContent = I.consumption!=null? I.consumption+' kWh/100':'';
   const fe=fuelEfficiency(), ft=fuelTotals(), cf=d.fuel||{};
   if($('fuelEff')) $('fuelEff').textContent = fe?fe.kml:'—';
-  if($('fuelEffNote')) $('fuelEffNote').textContent = fe
-    ? (fe.kml+' km/L · '+fe.source+(fe.l100?' ('+fe.l100+' L/100km)':(fe.km?' ('+fe.km+' km / '+fe.L+' L)':''))+(cf.pct!=null?' · tank '+cf.pct+'%':''))
-    : 'Car has not reported fuel use yet (engine on petrol) · log fills with odometer in Charge tab';
+  if($('fuelEffNote')) {
+    const ft2=fuelTotals(), tank=FUEL_TANK.get(), pct=+cf.pct;
+    let extra='';
+    if(ft2.litres>0 && tank>0 && pct>=0 && pct<=100){
+      const remain=Math.max(0,Math.min(tank,tank*pct/100)); const used=Math.max(0,ft2.litres-remain);
+      extra=' · fuel used ~'+used.toFixed(1)+' L of '+ft2.litres+' L logged ('+Math.round(remain)+' L left in tank)';
+    } else if(cf.pct!=null){ extra=' · tank '+cf.pct+'%'; }
+    $('fuelEffNote').textContent = fe
+      ? (fe.kml+' km/L · '+fe.source+(fe.l100?' ('+fe.l100+' L/100km)':(fe.km?' ('+fe.km+' km / '+fe.L+' L)':''))+extra)
+      : 'Car has not reported fuel use yet (engine on petrol) · log fills with odometer in Charge tab'+extra;
+  }
   if($('fuelToggle')) $('fuelToggle').style.display='flex';
   if($('fuelToggleLbl')) $('fuelToggleLbl').textContent='Fuel fills ('+ft.count+') · add entry';
   renderFuelList(); syncCostInputs();
@@ -2377,7 +2419,7 @@ async function load(live){
   const _costBits = [];
   _costBits.push(T('home')+' '+curSym()+' '+evCostKwh()+'/kWh');
   if(dcChargeTotal()>0) _costBits.push('DC '+curSym()+' '+kfmt(dcChargeTotal()));
-  if(fuelCostTotal()>0) _costBits.push('fuel '+curSym()+' '+kfmt(fuelCostTotal()));
+  if(fuelConsumedCost()>0) _costBits.push('fuel '+curSym()+' '+kfmt(fuelConsumedCost()));
   if(maintTotal()>0) _costBits.push(T('maint')+' '+curSym()+' '+kfmt(maintTotal()));
   $('insRpkmR').innerHTML = (_km>0 || I.avg_daily_km!=null)
     ? ('≈ '+curSym()+' '+(_monthCost!=null?k(_monthCost):'—')+' / '+T('mo')+'<br>'+T('saves')+' <b>~'+curSym()+' '+(msave!=null?k(msave):'—')+'</b> '+T('vs petrol')+'<br><span style="opacity:.75">'+_costBits.join(' · ')+'</span>')
