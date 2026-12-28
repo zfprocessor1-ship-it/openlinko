@@ -748,6 +748,8 @@ MAX_PAIR_GAP = 1800     # >30 min between two logged frames = a hole in the log 
                         # Slow poll is 300 s, so this only ever trips on a genuine outage.
 ODO_MAX_KMH = 160       # top speed a Jaecoo J5 can plausibly do (~150 km/h); anything faster is batching
 ODO_RESYNC_KM = 12      # a frame pair advancing more than this is a late cloud re-sync, not live
+KM_GAP_MAX = 8 * 3600   # low-power deep sleep checks the cloud every sleep_check_hours (6h), so
+                        # daily km must still see odometer advances across such a gap
                         # driving: the car went dark (basement, no signal) and the odometer syncs all
                         # the accumulated km in one burst when it reconnects. Those km were driven at
                         # some unknown earlier time, so they can't be dated to a day/trip -- skip the
@@ -810,6 +812,27 @@ def build_trips(data, resync_skip=True):
                     "km": dist, "min": round(dur_min), "avg_kmh": avg,
                     "kwh": round(kwh, 1) if kwh else None, "kwh100": eff})
     return out[::-1]                                    # newest first
+
+def km_by_day(data, resync_skip=True):
+    """Daily distance straight from odometer advances, including drives hidden inside a
+    deep-sleep gap. build_trips() discards every frame pair wider than MAX_PAIR_GAP (30 min),
+    which loses the km driven between two 6-hour sleep checks; here those advances are kept,
+    bucketed to the day the pair started (same trip-start convention as build_trips()).
+    Late cloud catch-up bursts are still skipped when resync_skip is on, and multi-day
+    outages are never dumped onto a single day."""
+    fr = [(ts, d.get("odometer")) for ts, dt, d in data if d.get("odometer") is not None]
+    km = {}
+    for i in range(1, len(fr)):
+        ts0, o0 = fr[i-1]; ts1, o1 = fr[i]
+        gap = ts1 - ts0
+        if o1 <= o0 or gap > KM_GAP_MAX:
+            continue
+        dist = o1 - o0
+        if resync_skip and dist > max(ODO_RESYNC_KM, gap / 3600.0 * ODO_MAX_KMH):
+            continue
+        k = time.strftime("%Y-%m-%d", time.localtime(ts0))
+        km[k] = km.get(k, 0) + dist
+    return km
 
 def fold_outings(trips):
     """build_trips() splits on every >3 min stop and the log is sparse, so one drive is many
@@ -1028,12 +1051,10 @@ def analyze(data, trips, kwh_day):
     today = time.strftime("%Y-%m-%d"); week = time.strftime("%Y-W%W"); month = time.strftime("%Y-%m")
     fr = [(ts, d.get("battery"), d.get("odometer")) for ts, dt, d in data
           if d.get("battery") is not None and d.get("odometer") is not None]
-    km_today = km_week = 0.0
-    for t in trips:                                    # trip-start bucketing (see build_trips)
-        if time.strftime("%Y-%m-%d", time.localtime(t["start_ts"])) == today:
-            km_today += t["km"]
-        if time.strftime("%Y-W%W", time.localtime(t["start_ts"])) == week:
-            km_week += t["km"]
+    km_by_date = km_by_day(data, _resync_skip())       # includes drives inside deep-sleep gaps
+    km_today = km_by_date.get(today, 0.0)
+    km_week = sum(v for k, v in km_by_date.items()
+                  if time.strftime("%Y-W%W", time.strptime(k, "%Y-%m-%d")) == week)
     used_today = kwh_day.get(today, 0.0)
     used_week = sum(v for k, v in kwh_day.items()
                     if time.strftime("%Y-W%W", time.strptime(k, "%Y-%m-%d")) == week)
@@ -1546,18 +1567,14 @@ def _summary():
     kwh_day = day_energy(data, resync_skip)
     regen_day = day_regen(data, resync_skip)          # SoC rises: nets out against the drops
     regen_kw = day_regen_kw(data)                     # what the car reports as regen, for display
-    km_day = {}
-    for t in trips_all:
-        k = time.strftime("%Y-%m-%d", time.localtime(t["start_ts"]))
-        km_day[k] = km_day.get(k, 0) + t["km"]
+    km_day = km_by_day(data, resync_skip)
     today = time.strftime("%Y-%m-%d")
     week  = time.strftime("%Y-W%W")
     month = time.strftime("%Y-%m")
     out["km"]["today"] = km_day.get(today, 0)
-    out["km"]["week"]  = sum(t["km"] for t in trips_all
-                             if time.strftime("%Y-W%W", time.localtime(t["start_ts"])) == week)
-    out["km"]["month"] = sum(t["km"] for t in trips_all
-                             if time.strftime("%Y-%m", time.localtime(t["start_ts"])) == month)
+    out["km"]["week"]  = sum(v for k, v in km_day.items()
+                             if time.strftime("%Y-W%W", time.strptime(k, "%Y-%m-%d")) == week)
+    out["km"]["month"] = sum(v for k, v in km_day.items() if k.startswith(month))
     # last 7 days km + efficiency series (same trip-start buckets as km.today)
     series = []
     for i in range(6, -1, -1):
@@ -1672,10 +1689,7 @@ def month_history(month):
     kwh_day = day_energy(data, resync_skip)
     regen_day = day_regen(data, resync_skip)          # SoC rises: nets out against the drops
     regen_kw = day_regen_kw(data)                     # what the car reports as regen, for display
-    km_day = {}
-    for t in trips:
-        k = time.strftime("%Y-%m-%d", time.localtime(t["start_ts"]))
-        km_day[k] = km_day.get(k, 0) + t["km"]
+    km_day = km_by_day(data, resync_skip)
     trips_day = {}                                      # day -> outings (fold_outings), oldest first
     for o in fold_outings(trips):
         k = time.strftime("%Y-%m-%d", time.localtime(o["start_ts"]))
