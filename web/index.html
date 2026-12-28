@@ -788,7 +788,9 @@
       <span id="fuelToggleLbl">Fuel fills (petrol) · add entry</span><span class="chev" id="fuelChev">&rsaquo;</span>
     </div>
     <div id="fuelPanel" style="display:none">
-      <div class="hint" style="margin:0 0 10px">Log each petrol fill: quantity (L) × price per litre. Entries total up in More &rarr; Settings and feed Home running cost &amp; fuel efficiency.</div>
+      <div class="hint" style="margin:0 0 10px">Log each petrol fill: date, quantity (L) × price per litre. Entries total up in More &rarr; Settings and feed Home running cost &amp; fuel efficiency.</div>
+      <div class="setrow"><span class="sl">Date</span>
+        <span class="fuelin"><input id="fuelDate" type="date"></span></div>
       <div class="setrow"><span class="sl">Quantity</span>
         <span class="fuelin"><input id="fuelLitres" type="number" inputmode="decimal" min="0" step="0.1" placeholder="0"> L</span></div>
       <div class="setrow"><span class="sl">Price / litre</span>
@@ -2088,11 +2090,16 @@ function fuelEfficiency(){
 }
 function renderFuelList(){
   const box=$('fuelList'); if(!box) return;
-  const all=FUEL_ENTRIES.get(), e=all.slice().reverse();
+  const all=FUEL_ENTRIES.get();
+  const e=all.map((x,i)=>Object.assign({},x,{_i:i})).sort((a,b)=>{
+    const da=a.date||'', db=b.date||'';
+    if(da && db && da!==db) return da<db?1:-1;
+    return b._i-a._i;
+  });
   box.replaceChildren();
   if(!e.length){ box.innerHTML='<div class="hint" style="margin:4px 0">No fuel entries yet.</div>'; return; }
-  e.forEach((x,ri)=>{
-    const idx=all.length-1-ri;
+  e.forEach(x=>{
+    const idx=x._i;
     const row=document.createElement('div'); row.className='hrow'; row.style.marginBottom='6px';
     row.innerHTML='<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">'+
       '<span>'+(x.dt||'')+(x.odo?' · '+fmt(+x.odo)+' km':'')+'</span>'+
@@ -2142,16 +2149,24 @@ if(_fuelToggle) _fuelToggle.addEventListener('click',()=>{
   $('fuelPanel').style.display=open?'none':'block';
   _fuelToggle.classList.toggle('open',!open);
   const p=$('fuelPriceL'); if(!open && p && !p.value) p.value=fuelCfg().price||385;
+  const di=$('fuelDate'); if(!open && di && !di.value){
+    const n=new Date();
+    di.value=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');
+  }
 });
 ['fuelLitres','fuelPriceL'].forEach(id=>{ const el=$(id); if(el) el.addEventListener('input',fuelFillPreview); });
 const _fuelAdd=$('fuelAddBtn');
 if(_fuelAdd) _fuelAdd.addEventListener('click',()=>{
-  const li=$('fuelLitres'), pi=$('fuelPriceL'), oi=$('fuelOdo');
+  const di=$('fuelDate'), li=$('fuelLitres'), pi=$('fuelPriceL'), oi=$('fuelOdo');
   const L=+(li?.value||0), P=+(pi?.value||0), odo=+(oi?.value||0);
   if(!(L>0 && P>0)) return;
   const now=new Date();
-  const dt=now.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})+' '+now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false});
-  const a=FUEL_ENTRIES.get(); a.push({dt, litres:L, price:P, odo:odo>0?odo:null}); FUEL_ENTRIES.save(a);
+  const today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+  const date=/^\d{4}-\d{2}-\d{2}$/.test(di?.value||'')?di.value:today;
+  const [y,m,d]=date.split('-').map(Number);
+  const dt=new Date(y,m-1,d).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})
+    +(date===today?' '+now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false}):'');
+  const a=FUEL_ENTRIES.get(); a.push({date, dt, litres:L, price:P, odo:odo>0?odo:null}); FUEL_ENTRIES.save(a);
   if(li) li.value=''; if(oi) oi.value='';
   fuelFillPreview(); renderFuelList(); syncCostInputs();
   try{load(false);}catch(e){}
