@@ -2536,7 +2536,7 @@ class H(BaseHTTPRequestHandler):
                     part = part.strip()
                     if part.startswith("ui="):
                         ui = part[3:]
-                path = "/index.html" if ui == "v1" else "/v2.html"   # v2 is the default since Nov 2026
+                path = "/v2.html" if ui == "v2" else "/index.html"   # J7 PHEV dashboard is the default
         fp = os.path.normpath(os.path.join(WEB, path.lstrip("/")))
         if not fp.startswith(os.path.abspath(WEB)) or not os.path.isfile(fp):
             self._send(404, b"not found", "text/plain")
