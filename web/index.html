@@ -138,7 +138,14 @@ tr:hover td{background:#1e2327}
   .cards4,.cards3,.cards2,.stats-row,.form-grid,.kpi-grid{grid-template-columns:1fr}.vehicle-name{font-size:24px}
 }
 /* Diagnostics & Analytics */
-.inspect-wrap{position:relative;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#232b2f,#15191b);border:1px solid var(--line);border-radius:14px;padding:14px;min-height:240px;overflow:hidden}
+.inspect-wrap{position:relative;display:grid;place-items:center;background:#fff;border:1px solid #dfe4e6;border-radius:14px;padding:10px;min-height:240px;overflow:hidden}
+.car-stage{position:relative;display:inline-block;max-width:100%}
+.car-stage .inspect-photo{display:block;max-width:100%;max-height:430px;border-radius:8px}
+.tyre-badge{position:absolute;background:#1b2125;color:#fff;border-radius:8px;padding:6px 10px;line-height:1.35;box-shadow:0 3px 10px rgba(0,0,0,.18);white-space:nowrap}
+.tyre-badge .l{font-size:10px;color:#b7c3c9;font-weight:600}
+.tyre-badge .v{font-size:14px;font-weight:700;margin-top:2px}
+.tyre-badge.tl{top:12px;left:12px}.tyre-badge.tr{top:12px;right:12px;text-align:right}
+.tyre-badge.bl{bottom:12px;left:12px}.tyre-badge.br{bottom:12px;right:12px;text-align:right}
 .inspect-photo{max-width:100%;max-height:250px;border-radius:10px;display:block}
 .tyre-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .tyre-card{padding:14px;border:1px solid var(--line);border-radius:12px;background:#1b2023;text-align:center}
@@ -438,18 +445,19 @@ tr:hover td{background:#1e2327}
               <div style="display:flex;gap:8px;align-items:center"><span class="tag" id="diagOnlineTag">—</span></div>
             </div>
             <div class="card-b">
-              <div class="inspect-wrap" style="min-height:300px">
-                <img id="diagTopImg" class="inspect-photo" style="max-height:320px" src="" alt="Jaecoo J7 PHEV top view">
+              <div class="inspect-wrap">
+                <div class="car-stage">
+                  <img id="diagTopImg" class="inspect-photo" src="" alt="Jaecoo J7 PHEV top view">
+                  <div class="tyre-badge tl" id="diagTyreFL"><div class="l">Front left</div><div class="v">—</div></div>
+                  <div class="tyre-badge tr" id="diagTyreFR"><div class="l">Front right</div><div class="v">—</div></div>
+                  <div class="tyre-badge bl" id="diagTyreRL"><div class="l">Rear left</div><div class="v">—</div></div>
+                  <div class="tyre-badge br" id="diagTyreRR"><div class="l">Rear right</div><div class="v">—</div></div>
+                </div>
               </div>
               <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px">
-                <div class="seg" id="diagViewBtns">
-                  <button data-view="auto" class="active">Auto (car state)</button>
-                  <button data-view="closed">Fully closed</button>
-                  <button data-view="opened">Doors + boot open</button>
-                </div>
                 <div class="muted" style="font-size:12px" id="diagUpdated">Last reading: —</div>
               </div>
-              <div class="muted" style="font-size:12px;margin-top:8px" id="diagViewNote">—</div>
+              <div class="muted" style="font-size:12px;margin-top:6px" id="diagViewNote">—</div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px" id="diagStatusRow"></div>
             </div>
           </div>
@@ -1104,7 +1112,7 @@ const DIAG_OPENED = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAASABIAAD/4QCGRXhp
 // -------- Diagnostics (read-only) --------
 const TIRE_NAMES = {FL:'Front left',FR:'Front right',RL:'Rear left',RR:'Rear right'};
 const DOOR_BITS = {FL:1,FR:2,RL:4,RR:8};
-let tyreDisp = null, diagView = 'auto';
+let tyreDisp = null;
 function tyreUnit(d){ return tyreDisp || (d&&d.tyre_unit) || 'psi'; }
 function kpaFrom(v,u){ if(v==null||!isFinite(+v)) return null; const n=+v;
   if(u==='bar') return n*100; if(u==='kpa') return n; return n/0.145038; }
@@ -1124,17 +1132,16 @@ function renderDiagnostics(d){
   if(!d) return;
   const tc = d.tyre_unit || 'psi';
   const unit = tyreUnit(d);
+  const unitLbl = unit==='kpa'?'kPa':unit;
   document.querySelectorAll('#tyreUnitBtns button').forEach(b=>b.classList.toggle('active', b.dataset.unit===unit));
   $('diagOnlineTag').textContent = d.online ? 'Online' : 'No recent signal';
   $('diagOnlineTag').className = 'tag ' + (d.online?'good':'warn');
   $('diagUpdated').textContent = d.updated ? ('Last reading: '+d.updated+(d.age_min!=null?` (${fmt(d.age_min,1)} min ago)`:'')) : 'No reading yet';
   const anyOpen = (typeof d.doors==='number' && d.doors>0) || d.trunk_open===true;
-  const showOpen = diagView==='opened' || (diagView==='auto' && anyOpen);
-  $('diagTopImg').src = showOpen ? DIAG_OPENED : DIAG_CLOSED;
-  document.querySelectorAll('#diagViewBtns button').forEach(b=>b.classList.toggle('active', b.dataset.view===diagView));
-  $('diagViewNote').textContent = diagView==='auto'
-    ? (anyOpen ? 'Auto: the car reports an open door or boot — showing the opened top view.' : 'Auto: the car reports all doors and boot closed — showing the closed top view.')
-    : (diagView==='opened' ? 'Showing doors + boot open top view (manual).' : 'Showing fully closed top view (manual).');
+  $('diagTopImg').src = anyOpen ? DIAG_OPENED : DIAG_CLOSED;
+  $('diagViewNote').textContent = anyOpen
+    ? 'Car reports a door or boot open — showing the opened top view.'
+    : 'Car reports all doors and boot closed — showing the closed top view.';
 
   const unlocked = d.unlocked===true;
   const tags = [
@@ -1148,11 +1155,14 @@ function renderDiagnostics(d){
 
   // Top view schematic
   const tyres = {}; (d.tpms||[]).forEach(t=>tyres[t.pos]=t);
+  ['FL','FR','RL','RR'].forEach(pos=>{
+    const t=tyres[pos]||{}, val=t.valid?convTyre(t.psi, tc, unit):null;
+    $('diagTyre'+pos).querySelector('.v').textContent = val==null?'—':fmt(val, unit==='kpa'?0:unit==='bar'?2:1)+' '+unitLbl;
+  });
   const ws = Array.isArray(d.window_state)?d.window_state:[];
   const doorNames = {FL:'Front left',FR:'Front right',RL:'Rear left',RR:'Rear right'};
   const wIdx = {FL:0,FR:1,RL:2,RR:3};
   // Tyre pressure
-  const unitLbl = unit==='kpa'?'kPa':unit;
   $('tyreMeta').textContent = d.tpms_updated ? `Last reading ${d.tpms_updated}` : 'Not reported by this car';
   $('tyreStatusTag').textContent = d.tyre_status||'—';
   $('tyreStatusTag').className = 'tag '+((d.tyre_status||'').toLowerCase()==='normal'?'good':'warn');
@@ -1239,7 +1249,6 @@ function renderDiagnostics(d){
 }
 
 document.querySelectorAll('#tyreUnitBtns button').forEach(b=>b.addEventListener('click',()=>{ tyreDisp=b.dataset.unit; renderDiagnostics(DATA); }));
-document.querySelectorAll('#diagViewBtns button').forEach(b=>b.addEventListener('click',()=>{ diagView=b.dataset.view; renderDiagnostics(DATA); }));
 
 // -------- Analytics --------
 const ANALYTICS = {month:null, prev:null, metric:'km', day:null};
