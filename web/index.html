@@ -79,8 +79,22 @@ a{color:inherit;text-decoration:none}
 .battery-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
 .soc{font-size:46px;font-weight:800;letter-spacing:-.04em;line-height:1}
 .soc .pct{font-size:20px;color:var(--muted);margin-left:2px}
-.battery-bar{height:12px;background:#171b1e;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:18px 0 14px}
+.fuel-bar{height:10px;background:#171b1e;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.fuel-fill{height:100%;width:0;background:linear-gradient(90deg,#e0a94b,#f2c35c);border-radius:999px;transition:width .4s ease}
+.battery-bar{height:12px;background:#171b1e;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:18px 0 6px}
 .battery-fill{height:100%;width:0%;background:linear-gradient(90deg,#2d8f5f,#65d48b);border-radius:999px;transition:width .5s ease}
+.bar-cap{display:flex;justify-content:space-between;gap:10px;font-size:11px;color:var(--muted);margin-bottom:8px}
+.bar-cap b{color:var(--text);font-weight:700}
+.mileage-split{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+.mileage-item{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#191d20}
+.mileage-item .k{color:var(--muted);font-size:11px;margin-bottom:4px}
+.mileage-item .v{font-size:17px;font-weight:700}
+.mileage-item .u{font-size:11px;color:var(--muted);font-weight:600;margin-left:3px}
+.mileage-item.ev{border-color:rgba(101,212,139,.22)}
+.mileage-item.ev .v{color:var(--accent)}
+.mileage-item.hev{border-color:rgba(242,195,92,.22)}
+.mileage-item.hev .v{color:var(--warn)}
+@media (max-width:700px){.mileage-split{grid-template-columns:1fr}}
 .battery-meta{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .meta-box{padding:12px 0;border-top:1px solid var(--line)}
 .meta-box .k{color:var(--muted);font-size:12px;margin-bottom:5px}
@@ -175,10 +189,23 @@ tr:hover td{background:#1e2327}
 .daybar .t{font-size:10px;color:#c7d2d8;min-height:13px}
 .cmp-legend{display:flex;gap:16px;font-size:11px;color:var(--muted);margin-top:10px}
 .swatch{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal-head{text-align:center;font-size:11px;color:var(--muted);font-weight:700;letter-spacing:.05em;padding:4px 0}
+.cal-cell{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:62px;padding:8px;border:1px solid var(--line);border-radius:9px;background:#1a1f22;color:var(--text);text-align:left;cursor:pointer}
+.cal-cell:hover{border-color:#3d484e;background:#20262a}
+.cal-cell.has{background:rgba(101,212,139,.08);border-color:rgba(101,212,139,.2)}
+.cal-cell.sel{outline:2px solid #7ab7ff;outline-offset:-1px}
+.cal-cell.empty{background:transparent;border-color:transparent;cursor:default}
+.cal-cell .d{font-size:11px;color:var(--muted);font-weight:600}
+.cal-cell .km{font-size:14px;font-weight:700;color:var(--accent)}
+.cal-cell .km.zero{color:var(--muted);font-weight:500}
+.cal-hint{text-align:right;font-size:12px;color:var(--muted);margin-top:10px}
+@media (max-width:700px){.cal-grid{gap:4px}.cal-cell{min-height:52px;padding:5px}.cal-cell .km{font-size:12px}}
 .pill{display:inline-block;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700}
 .pill.ok{background:rgba(101,212,139,.12);color:var(--accent)}
 .pill.warn{background:rgba(242,195,92,.12);color:var(--warn)}
 .pill.bad{background:rgba(255,110,110,.14);color:#ff8888}
+.open-red{color:#ff6b6b;font-weight:700}
 .pill.flat{background:#232a2e;color:var(--muted)}
 
 </style>
@@ -234,6 +261,7 @@ tr:hover td{background:#1e2327}
               <div style="text-align:right">
                 <div class="tag good" id="vehState">Parked</div>
                 <div class="muted" style="margin-top:8px;font-size:12px" id="vehOdo">— km</div>
+                <div class="muted" style="margin-top:4px;font-size:11px" id="vehSplitOdo">EV — · HEV — (est.)</div>
               </div>
             </div>
             <div class="vehicle-img-wrap"><img id="carImg" class="vehicle-img" src="car-generic.svg" alt="Jaecoo J7 PHEV"></div>
@@ -258,12 +286,20 @@ tr:hover td{background:#1e2327}
               </div>
             </div>
             <div class="battery-bar"><div class="battery-fill" id="ovSocBar"></div></div>
+            <div class="bar-cap"><span>Battery <b id="ovSocLbl">—%</b></span><span>Fuel tank <b id="ovFuelLbl">—%</b></span></div>
+            <div class="fuel-bar"><div class="fuel-fill" id="ovFuelBar"></div></div>
             <div class="battery-meta">
               <div class="meta-box"><div class="k">Energy left (est.)</div><div class="v"><span id="ovKwhLeft">—</span><span class="u">kWh</span></div></div>
               <div class="meta-box"><div class="k">Usable battery</div><div class="v"><span id="ovKwhCap">—</span><span class="u">kWh</span></div></div>
               <div class="meta-box"><div class="k">Avg speed (recent)</div><div class="v"><span id="ovAvgSpeed">—</span><span class="u">km/h</span></div></div>
               <div class="meta-box"><div class="k">Odometer</div><div class="v"><span id="ovOdo">—</span><span class="u">km</span></div></div>
             </div>
+            <div class="mileage-split">
+              <div class="mileage-item"><div class="k">Total odometer</div><div class="v"><span id="ovOdoSplit">—</span><span class="u">km</span></div></div>
+              <div class="mileage-item ev"><div class="k">EV mileage (est.)</div><div class="v"><span id="ovEvMileage">—</span><span class="u">km</span></div></div>
+              <div class="mileage-item hev"><div class="k">HEV mileage (est.)</div><div class="v"><span id="ovHevMileage">—</span><span class="u">km</span></div></div>
+            </div>
+            <div class="muted" style="font-size:11px;margin-top:8px" id="ovSplitNote">EV / HEV split estimated from battery &amp; fuel range drops since tracking began.</div>
           </div>
         </div>
 
@@ -569,7 +605,9 @@ tr:hover td{background:#1e2327}
           <div class="card">
             <div class="card-h"><div><h3>Distance by day</h3><div class="meta">Tap a day to see its trips and energy split</div></div></div>
             <div class="card-b">
-              <div class="daybars" id="anDayChart"></div>
+              <div class="cal-grid" id="anCalHead"></div>
+              <div class="cal-grid" id="anDayChart" style="margin-top:4px"></div>
+              <div class="cal-hint">Select a day to see Trips.</div>
               <div id="anDayDetail" class="note" style="margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#191d20;display:none"></div>
             </div>
           </div>
@@ -679,6 +717,74 @@ function realWorldRange(d){
   return null;
 }
 
+// Cumulative EV / HEV mileage estimate from all tracked months
+const SPLIT_CACHE = {
+  get(){ return getJSON('evHevMonths',{}); },
+  save(v){ setJSON('evHevMonths',v); },
+  age(){ return +(localStorage.getItem('evHevFetchedAt')||0); }
+};
+function sinceMonthKey(d){
+  const s=d?.lifetime?.since;
+  const now=new Date();
+  const m=s?String(s).match(/(\d{1,2})\s+([A-Za-z]{3})/):null;
+  if(!m) return shiftMonthKey(monthKeyNow(),-2);
+  const mi=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[2].slice(0,3).toLowerCase());
+  if(mi<0) return shiftMonthKey(monthKeyNow(),-2);
+  let y=now.getFullYear();
+  if(mi>now.getMonth()) y--;
+  return y+'-'+String(mi+1).padStart(2,'0');
+}
+function mileageSplit(d){
+  const c=SPLIT_CACHE.get();
+  let evRaw=0,fuelRaw=0,trackedKm=0;
+  Object.values(c).forEach(x=>{ evRaw+=+x.ev_km||0; fuelRaw+=+x.fuel_km||0; trackedKm+=+x.km||0; });
+  const total=totalDrivenKm() || trackedKm;
+  if(!(total>0)) return {total:null, ev:null, hev:null};
+  if(evRaw+fuelRaw<=0) return {total, ev:null, hev:null};
+  const ev=Math.round(total*evRaw/(evRaw+fuelRaw));
+  return {total, ev, hev:Math.max(0,total-ev), share:evRaw/(evRaw+fuelRaw)*100};
+}
+function renderMileageSplit(d){
+  if(!d) return;
+  const s=mileageSplit(d);
+  const c=SPLIT_CACHE.get();
+  const trackedKm=Object.values(c).reduce((a,x)=>a+(+x.km||0),0);
+  $('ovOdoSplit').textContent = d.odometer!=null?fmt(d.odometer,0):'—';
+  $('ovEvMileage').textContent = s.ev!=null?fmt(s.ev,0):'—';
+  $('ovHevMileage').textContent = s.hev!=null?fmt(s.hev,0):'—';
+  $('ovSplitNote').textContent = s.ev!=null
+    ? `EV / HEV split estimated from ${fmt(trackedKm||s.total,0)} km tracked${d.lifetime?.since?' since '+d.lifetime.since:''}; CarLinko has no separate cumulative counters.`
+    : 'EV / HEV split needs driving data.';
+  $('vehSplitOdo').textContent = s.ev!=null
+    ? `EV ${fmt(s.ev,0)} · HEV ${fmt(s.hev,0)} km (est.)`
+    : 'EV / HEV split needs driving data';
+}
+async function refreshMileageSplit(){
+  try{
+    if(Date.now()-SPLIT_CACHE.age() < 30*60*1000 && Object.keys(SPLIT_CACHE.get()).length){
+      renderMileageSplit(DATA); return;
+    }
+    const start=sinceMonthKey(DATA);
+    const months=[]; let k=start, guard=0;
+    while(guard++<24 && k<=monthKeyNow()){ months.push(k); k=shiftMonthKey(k,1); }
+    const cached=SPLIT_CACHE.get();
+    const need=months.filter(x=>!cached[x]);
+    await Promise.all(need.map(async key=>{
+      try{
+        const r=await fetch('api/history?month='+encodeURIComponent(key),{cache:'no-store'});
+        if(!r.ok) return;
+        const j=await r.json(), days=j.days||[];
+        cached[key]={km:days.reduce((a,x)=>a+(+x.km||0),0),
+                     ev_km:days.reduce((a,x)=>a+(+x.ev_km||0),0),
+                     fuel_km:days.reduce((a,x)=>a+(+x.fuel_km||0),0)};
+      }catch(e){}
+    }));
+    SPLIT_CACHE.save(cached);
+    localStorage.setItem('evHevFetchedAt',String(Date.now()));
+    renderMileageSplit(DATA);
+  }catch(e){ console.error(e); }
+}
+
 function setStatus(d){
   const on=!!d?.online;
   $('statusDot').classList.toggle('on', on);
@@ -702,6 +808,7 @@ function renderOverview(d){
   const soc=d.battery ?? d.soc;
   $('ovSoc').textContent = soc==null?'—':fmt(soc,0);
   $('ovSocBar').style.width = (soc==null?0:Math.max(0,Math.min(100,soc))) + '%';
+  $('ovSocLbl').textContent = soc==null?'—%':fmt(soc,0)+'%';
   const charging = d.charging && d.charging.active;
   $('ovChargeState').textContent = charging ? `Charging${d.charging.rate_kw? ' · '+fmt(d.charging.rate_kw,1)+' kW':''}` : (d.online ? 'Not charging' : 'No recent signal');
   $('vehState').textContent = charging ? 'Charging' : (d.moving ? 'Driving' : (d.online ? 'Parked' : 'Offline'));
@@ -718,6 +825,8 @@ function renderOverview(d){
   $('ovTotalRange').textContent = totalRange==null?'—':fmt(totalRange,0);
   $('ov12v').textContent = d.volt12==null?'—':fmt(d.volt12,1);
   $('ovFuelPct').textContent = fuel.pct==null?'—':fmt(fuel.pct,0);
+  $('ovFuelBar').style.width = (fuel.pct==null?0:Math.max(0,Math.min(100,+fuel.pct))) + '%';
+  $('ovFuelLbl').textContent = fuel.pct==null?'—%':fmt(fuel.pct,0)+'%';
   $('ovAvgSpeed').textContent = d.avg_speed==null?'—':fmt(d.avg_speed,0);
 
   const cap = (d.health && d.health.usable_kwh) || d.battery_kwh;
@@ -775,6 +884,7 @@ function renderOverview(d){
   $('kLifeKm').textContent = d.lifetime?.km!=null ? fmt(d.lifetime.km,0) : '—';
   $('kLifeSub').textContent = d.lifetime?.saved_km!=null ? `Saved vs petrol: ${fmt(d.lifetime.saved_km,0)} km eq.` : 'Tracked by dashboard';
 
+  renderMileageSplit(d);
   renderRecentTrips(d);
   renderTripPage(d);
   renderCharging(d);
@@ -1137,19 +1247,22 @@ function renderDiagnostics(d){
   $('diagOnlineTag').textContent = d.online ? 'Online' : 'No recent signal';
   $('diagOnlineTag').className = 'tag ' + (d.online?'good':'warn');
   $('diagUpdated').textContent = d.updated ? ('Last reading: '+d.updated+(d.age_min!=null?` (${fmt(d.age_min,1)} min ago)`:'')) : 'No reading yet';
+  const ws0 = Array.isArray(d.window_state)?d.window_state:[];
+  const anyWindowOpen = ws0.some(w=>w==='open'||w==='partial');
   const anyOpen = (typeof d.doors==='number' && d.doors>0) || d.trunk_open===true;
   $('diagTopImg').src = anyOpen ? DIAG_OPENED : DIAG_CLOSED;
   $('diagViewNote').textContent = anyOpen
     ? 'Car reports a door or boot open — showing the opened top view.'
     : 'Car reports all doors and boot closed — showing the closed top view.';
+  $('diagViewNote').classList.toggle('open-red', anyOpen || anyWindowOpen || d.sunroof_open===true);
 
   const unlocked = d.unlocked===true;
   const tags = [
     [d.unlocked==null?'Lock unknown':(unlocked?'Unlocked':'Locked'), unlocked?'warn':'good'],
     [d.moving?'Driving':'Parked','good'],
     [d.charging&&d.charging.active?`Charging${d.charging.rate_kw?` · ${fmt(d.charging.rate_kw,1)} kW`:''}`:'Not charging',(d.charging&&d.charging.active)?'warn':''],
-    [d.trunk_open?'Trunk open':'Trunk closed', d.trunk_open?'warn':''],
-    [d.sunroof_open?'Sunroof open':'Sunroof closed', d.sunroof_open?'warn':'']
+    [d.trunk_open?'Trunk open':'Trunk closed', d.trunk_open?'warn open-red':''],
+    [d.sunroof_open?'Sunroof open':'Sunroof closed', d.sunroof_open?'warn open-red':'']
   ];
   $('diagStatusRow').innerHTML = genTags(tags);
 
@@ -1182,13 +1295,16 @@ function renderDiagnostics(d){
     : 'Your car does not send individual tyre pressure readings; only indirect tyre status may be available.';
 
   // Doors & windows
+  const openTxt = txt => `<span class="open-red">${esc(txt)}</span>`;
   $('doorsBody').innerHTML = ['FL','FR','RL','RR'].map(pos=>{
     const mask=DOOR_BITS[pos];
-    const door=(typeof d.doors==='number')?(d.doors&mask?'Open':'Closed'):'—';
-    const win=ws[wIdx[pos]]!=null?String(ws[wIdx[pos]]):'—';
-    return `<tr><td><b>${doorNames[pos]}</b></td><td>${door==='Open'?'<span class="pill warn">Open</span>':esc(door)}</td><td>${win==='open'||win==='partial'?'<span class="pill warn">'+esc(win)+'</span>':esc(win)}</td></tr>`;
-  }).join('') + `<tr><td><b>Trunk</b></td><td colspan="2">${d.trunk_open==null?'—':(d.trunk_open?'<span class="pill warn">Open</span>':'Closed')}</td></tr>
-    <tr><td><b>Sunroof</b></td><td colspan="2">${d.sunroof?esc(d.sunroof):(d.sunroof_open?'open':'—')}</td></tr>`;
+    const doorIsOpen=(typeof d.doors==='number') && !!(d.doors&mask);
+    const door=(typeof d.doors==='number')?(doorIsOpen?'Open':'Closed'):'—';
+    const winRaw=ws[wIdx[pos]]!=null?String(ws[wIdx[pos]]):'—';
+    const winOpen=winRaw==='open'||winRaw==='partial';
+    return `<tr><td><b>${doorNames[pos]}</b></td><td>${doorIsOpen?openTxt('Open'):esc(door)}</td><td>${winOpen?openTxt(winRaw):esc(winRaw)}</td></tr>`;
+  }).join('') + `<tr><td><b>Trunk</b></td><td colspan="2">${d.trunk_open==null?'—':(d.trunk_open?openTxt('Open'):'Closed')}</td></tr>
+    <tr><td><b>Sunroof</b></td><td colspan="2">${d.sunroof_open?openTxt('Open'):(d.sunroof&&d.sunroof!=='closed'?openTxt(d.sunroof):(d.sunroof?esc(d.sunroof):'—'))}</td></tr>`;
   $('doorsNote').textContent = d.doors==null
     ? 'Body-state bytes are not decoded for this vehicle; only clearly reported items are shown.'
     : 'Door/window readings are decoded from the car status frame (model-specific decoding may vary).';
@@ -1367,15 +1483,18 @@ function renderAnalytics(){
   ].map(([label,arr])=>`<tr><td>${label}</td><td class="right mono">${fmt(sumKwh(arr),1)} kWh</td><td class="right mono">${money(sumCost(arr))}</td></tr>`).join('')
   + `<tr><td><b>Total</b></td><td class="right mono"><b>${fmt(gKwh,1)} kWh</b></td><td class="right mono"><b>${money(gCost)}</b></td></tr>`;
 
-  // Distance by day
-  const maxKm=Math.max(1,...cm.map(x=>+x.km||0));
-  $('anDayChart').innerHTML = Array.from({length:days},(_,i)=>{
-    const d=i+1, x=cmap[d], km=+(x&&x.km)||0;
-    return `<button class="daybar ${ANALYTICS.day===d?'sel':''}" data-day="${d}">
-      <div class="t">${km?fmt(km,0):''}</div>
-      <div class="b ${km?'':'zero'}" style="height:${Math.max(3,Math.round(km/maxKm*165))}px"></div>
-      <div class="l">${d}</div></button>`;
-  }).join('');
+  // Distance by day — calendar
+  const [yy,mm]=m.split('-').map(Number);
+  const firstDow=new Date(yy,mm-1,1).getDay();
+  const mon=monthAbbr(m);
+  $('anCalHead').innerHTML=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(x=>`<div class="cal-head">${x}</div>`).join('');
+  $('anDayChart').innerHTML = Array.from({length:firstDow},()=>'<div class="cal-cell empty"></div>').join('')
+    + Array.from({length:days},(_,i)=>{
+      const d=i+1, x=cmap[d], km=+(x&&x.km)||0;
+      return `<button class="cal-cell ${km>0?'has':''} ${ANALYTICS.day===d?'sel':''}" data-day="${d}">
+        <div class="d">${d} ${mon}</div>
+        <div class="km ${km>0?'':'zero'}">${km>0?fmt(km,0)+' km':'0 km'}</div></button>`;
+    }).join('');
   $('anDayChart').querySelectorAll('[data-day]').forEach(b=>b.addEventListener('click',()=>{
     ANALYTICS.day=+b.dataset.day; renderAnalytics();
   }));
@@ -1406,6 +1525,7 @@ async function loadAll(){
     if(!MONTH_KEY) MONTH_KEY = monthKeyNow();
     if(!ANALYTICS.month) ANALYTICS.month = MONTH_KEY;
     loadAnalyticsMonth(ANALYTICS.month);
+    refreshMileageSplit();
     loadLocation(false);
   }catch(e){
     $('statusText').textContent = 'Could not load data';
