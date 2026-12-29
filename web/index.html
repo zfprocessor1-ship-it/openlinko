@@ -395,3 +395,554 @@ tr:hover td{background:#1e2327}
     </div>
   </div>
 </div>
+
+<script>
+const $ = (id)=>document.getElementById(id);
+const fmt = (n,d=0)=> (n==null || !isFinite(n)) ? '—' : Number(n).toLocaleString(undefined,{maximumFractionDigits:d,minimumFractionDigits:d});
+const money = (n)=> (n==null || !isFinite(n)) ? '—' : 'Rs ' + Math.round(n).toLocaleString();
+const money2 = (n)=> (n==null || !isFinite(n)) ? '—' : 'Rs ' + Number(n).toLocaleString(undefined,{maximumFractionDigits:1,minimumFractionDigits:0});
+const esc = (s)=>String(s??'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+let DATA=null, MONTH=null, MONTH_KEY=null;
+
+function showPage(name){
+  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active', p.id==='page-'+name));
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active', b.dataset.page===name));
+  const titles={overview:'Overview',trips:'Trips',charging:'Charging',fuel:'Fuel & Costs',settings:'Settings'};
+  $('pageTitle').textContent=titles[name]||name;
+  if(name==='trips') setTimeout(()=>{ try{ map.invalidateSize(); }catch(e){} }, 60);
+}
+document.querySelectorAll('#nav button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
+$('refreshBtn').addEventListener('click',()=>loadAll());
+$('logoutBtn').addEventListener('click', async()=>{
+  try{ await fetch('api/logout',{method:'POST'}); }catch(e){}
+  try{ localStorage.clear(); sessionStorage.clear(); }catch(e){}
+  location.href='login.html';
+});
+
+function getJSON(key, def){ try{ const v=JSON.parse(localStorage.getItem(key)||'null'); return v ?? def; }catch(e){ return def; } }
+function setJSON(key,val){ try{ localStorage.setItem(key, JSON.stringify(val)); }catch(e){} }
+
+const FUEL_ENTRIES = {
+  get(){ const a=getJSON('fuelEntries',[]); return Array.isArray(a)?a:[]; },
+  save(a){ setJSON('fuelEntries',a); }
+};
+const FUEL_CFG = { get(){ return getJSON('fuel',{fuel:'Octane Euro 5 (Lahore)', price:385, kml:10}); }, set(v){ setJSON('fuel',v); } };
+const FUEL_TANK = { get(){ const v=+(localStorage.getItem('fuelTankL')||60); return v>0?v:60; }, set(v){ localStorage.setItem('fuelTankL', String((+v)||60)); } };
+const MAINT_COST = { get(){ return +(localStorage.getItem('maintTotal')||0)||0; }, set(v){ localStorage.setItem('maintTotal', String((+v)||0)); } };
+const SESS_RATES = { get(){ return getJSON('sessRates',{}); }, save(v){ setJSON('sessRates',v); }, set(v){ this.save(v); } };
+const SESS_TYPES = { get(){ return getJSON('sessTypes',{}); }, save(v){ setJSON('sessTypes',v); }, set(v){ this.save(v); } };
+
+// Keep the exact same session key as the previous dashboard so all saved rates/types survive.
+function sessKey(o){
+  const t=String(o.start_dt||o.dt||'');
+  const m=t.match(/(\d{1,2}:\d{2})/); const hm=m?m[1]:t;
+  return hm+'|'+(o.kwh_billed!=null?o.kwh_billed:o.kwh)+'|'+o.soc0+'→'+o.soc1;
+}
+function sessRate(s){ const k=sessKey(s); const r=SESS_RATES.get()[k]; if(r===''||r==null||r===undefined) return 0; const n=+r; return isFinite(n)?n:0; }
+function sessType(s){
+  const k=sessKey(s); const t=SESS_TYPES.get()[k];
+  if(t==='DC'||t==='AC'||t==='dc'||t==='ac') return t.toUpperCase();
+  const avg=+(s.avg_kw||0), peak=+(s.peak_kw||0); return (avg>=20 || peak>=30) ? 'DC':'AC';
+}
+function sessKwh(s){ const n=+(s.kwh_billed ?? s.kwh ?? 0); return isFinite(n)?n:0; }
+function sessCost(s){ return sessKwh(s) * sessRate(s); }
+
+function fuelTotals(){
+  const e=FUEL_ENTRIES.get(); let litres=0,cost=0;
+  e.forEach(x=>{ const l=+x.litres||0; litres+=l; cost+=l*(+x.price||0); });
+  return {count:e.length, litres:+litres.toFixed(2), cost:Math.round(cost)};
+}
+function fuelConsumedCost(){
+  const t=fuelTotals(), tank=FUEL_TANK.get(), pct=+(DATA&&DATA.fuel&&DATA.fuel.pct);
+  if(!(tank>0) || !(pct>=0) || pct>100 || !(t.litres>0)) return t.cost;
+  const remain=Math.max(0, Math.min(tank, tank*pct/100));
+  const usedL=Math.max(0, t.litres-remain);
+  return Math.round(usedL * (t.cost/t.litres));
+}
+function fuelConsumedLitres(){
+  const t=fuelTotals(), tank=FUEL_TANK.get(), pct=+(DATA&&DATA.fuel&&DATA.fuel.pct);
+  if(!(tank>0) || !(pct>=0) || pct>100 || !(t.litres>0)) return null;
+  const remain=Math.max(0, Math.min(tank, tank*pct/100));
+  return Math.max(0, t.litres-remain);
+}
+function fuelAvgPerL(){ const t=fuelTotals(); return t.litres>0 ? t.cost/t.litres : (FUEL_CFG.get().price||385); }
+function homeChargeTotal(){ const sessions=((DATA&&DATA.charging&&DATA.charging.history)||[]); return Math.round(sessions.filter(s=>sessType(s)!=='dc').reduce((a,s)=>a+sessCost(s),0)); }
+function dcChargeTotal(){ const sessions=((DATA&&DATA.charging&&DATA.charging.history)||[]); return Math.round(sessions.filter(s=>sessType(s)==='dc').reduce((a,s)=>a+sessCost(s),0)); }
+function totalDrivenKm(){
+  const d=DATA||{}; const lifeKm=+(d.lifetime&&d.lifetime.km);
+  if(lifeKm>0) return lifeKm;
+  const m=+(d.km&&d.km.month); if(m>0) return m;
+  return +((d.history||[]).reduce((a,x)=>a+(+x.km||0),0));
+}
+function calcRpkm(){
+  const km=totalDrivenKm();
+  const total = homeChargeTotal() + dcChargeTotal() + MAINT_COST.get() + fuelConsumedCost();
+  if(km>0) return total/km;
+  return null;
+}
+function petrolRpkm(){ const c=FUEL_CFG.get(); return (+c.price||385) / (+c.kml||10); }
+function monthlySaved(){
+  const I=(DATA&&DATA.insights)||{}; const r=calcRpkm();
+  if(I.avg_daily_km==null || r==null || !isFinite(r)) return null;
+  return Math.max(0, Math.round(I.avg_daily_km*30*(petrolRpkm()-r)));
+}
+function realWorldRange(d){
+  const cap=(d&&d.health&&d.health.usable_kwh) || d?.battery_kwh || 18.3;
+  const cons=(d&&d.insights&&d.insights.consumption) || d?.energy?.consumption;
+  if(cons>0) return Math.round(cap/cons*100);
+  return null;
+}
+
+function setStatus(d){
+  const on=!!d?.online;
+  $('statusDot').classList.toggle('on', on);
+  const age = d?.age_min!=null ? ` · ${Math.round(d.age_min)} min ago` : '';
+  $('statusText').textContent = (on ? 'Online' : 'Offline') + age;
+  $('sideUpdated').textContent = d?.updated ? d.updated : '—';
+}
+
+function renderOverview(d){
+  const name='Jaecoo J7 PHEV';
+  $('vehName').textContent=name;
+  $('sideCar').textContent=name;
+  $('vehSub').textContent='Pakistan · CKD · PHEV';
+  $('pageSub').textContent = name + ' · Pakistan';
+  $('sidePlate').textContent = d.plate || '—';
+  $('sideVin').textContent = d.vin ? ('VIN ' + d.vin) : '—';
+  const img = d.car_image || (d.brand && d.brand.image) || 'car-generic.svg';
+  $('carImg').src = img;
+  $('carImg').onerror = ()=>{ $('carImg').src='car-generic.svg'; };
+
+  const soc=d.battery ?? d.soc;
+  $('ovSoc').textContent = soc==null?'—':fmt(soc,0);
+  $('ovSocBar').style.width = (soc==null?0:Math.max(0,Math.min(100,soc))) + '%';
+  const charging = d.charging && d.charging.active;
+  $('ovChargeState').textContent = charging ? `Charging${d.charging.rate_kw? ' · '+fmt(d.charging.rate_kw,1)+' kW':''}` : (d.online ? 'Not charging' : 'No recent signal');
+  $('vehState').textContent = charging ? 'Charging' : (d.moving ? 'Driving' : (d.online ? 'Parked' : 'Offline'));
+  $('vehState').className = 'tag ' + (charging ? 'warn' : 'good');
+  $('vehOdo').textContent = d.odometer!=null ? fmt(d.odometer,0)+' km' : '— km';
+  $('ovOdo').textContent = d.odometer!=null ? fmt(d.odometer,0) : '—';
+
+  const evRange = d.range_km ?? d.ev_range_km;
+  const fuel = d.fuel || {};
+  const fuelRange = fuel.range_km ?? d.fuel_range_km;
+  const totalRange = fuel.total_range_km ?? ((evRange!=null||fuelRange!=null)? (+(evRange||0)+ +(fuelRange||0)) : null);
+  $('ovEvRange').textContent = evRange==null?'—':fmt(evRange,0);
+  $('ovFuelRange').textContent = fuelRange==null?'—':fmt(fuelRange,0);
+  $('ovTotalRange').textContent = totalRange==null?'—':fmt(totalRange,0);
+  $('ov12v').textContent = d.volt12==null?'—':fmt(d.volt12,1);
+  $('ovFuelPct').textContent = fuel.pct==null?'—':fmt(fuel.pct,0);
+  $('ovAvgSpeed').textContent = d.avg_speed==null?'—':fmt(d.avg_speed,0);
+
+  const cap = (d.health && d.health.usable_kwh) || d.battery_kwh;
+  $('ovKwhCap').textContent = cap==null?'—':fmt(cap,1);
+  const left = (cap!=null && soc!=null) ? cap * soc/100 : null;
+  $('ovKwhLeft').textContent = left==null?'—':fmt(left,1);
+
+  const km=d.km||{};
+  $('mToday').textContent = km.today==null?'—':fmt(km.today,0);
+  $('mWeek').textContent = km.week==null?'—':fmt(km.week,0);
+  $('mMonth').textContent = `This month: ${km.month==null?'—':fmt(km.month,0)} km`;
+  $('mTodaySub').textContent = 'From odometer (actual movement)';
+
+  const rpkm = calcRpkm();
+  $('mRpkm').textContent = rpkm==null ? '—' : ('Rs ' + (rpkm>=10?fmt(rpkm,1):fmt(rpkm,2)));
+  const usedL = fuelConsumedLitres();
+  const ft=fuelTotals(), tank=FUEL_TANK.get(), pct=+fuel.pct;
+  if(usedL!=null && tank>0 && pct>=0){
+    const remain=Math.max(0,Math.min(tank,tank*pct/100));
+    $('mRpkmSub').textContent = `Fuel used ~${fmt(usedL,1)} L of ${fmt(ft.litres,1)} L logged (${fmt(remain,0)} L left) + charging/maint`;
+  } else {
+    $('mRpkmSub').textContent = 'Based on your entered costs and distance';
+  }
+
+  const save = monthlySaved();
+  $('mSave').textContent = save==null ? '—' : money(save);
+  $('mSaveSub').textContent = `Petrol ref: Rs ${fmt(FUEL_CFG.get().price||385,0)}/L @ ${fmt(FUEL_CFG.get().kml||10,1)} km/L`;
+
+  // chart
+  const hist = (d.history||[]).slice(-7);
+  const max = Math.max(1, ...hist.map(x=>+x.km||0));
+  const chart=$('weekChart'); chart.innerHTML='';
+  let total=0;
+  hist.forEach(h=>{
+    const kmv=+h.km||0; total+=kmv;
+    const wrap=document.createElement('div'); wrap.className='bar-wrap';
+    const val=document.createElement('div'); val.className='bar-val'; val.textContent = kmv?fmt(kmv,0):'';
+    const bar=document.createElement('div'); bar.className='bar'+(kmv? '':' zero');
+    bar.style.height = Math.max(4, Math.round((kmv/max)*190))+'px';
+    const lab=document.createElement('div'); lab.className='bar-label'; lab.textContent=(h.day||'').slice(5) || h.day || '';
+    wrap.append(val,bar,lab); chart.appendChild(wrap);
+  });
+  $('chartTotal').textContent = fmt(total,0)+' km';
+
+  // efficiency
+  const cons = d.insights?.consumption ?? d.energy?.consumption;
+  $('kEff').textContent = cons==null?'—':fmt(cons,1);
+  $('kEffSub').textContent = d.energy?.source==='car' ? 'From car (cluster/BMS)' : 'Estimated from driving data';
+  const fe = calcFuelEff(d);
+  $('kFuelEff').textContent = fe==null?'—':fmt(fe,1);
+  $('kFuelEffSub').textContent = fe==null ? 'No fuel-use data yet' : (d.fuel && d.fuel.l_100 ? `Car reported ${fmt(d.fuel.l_100,1)} L/100km` : 'From your logged fills');
+  const rr = realWorldRange(d);
+  $('kRealRange').textContent = rr==null?'—':fmt(rr,0);
+  $('kRealRangeSub').textContent = cons? `At ${fmt(cons,1)} kWh/100km` : 'Needs efficiency data';
+  $('kLifeKm').textContent = d.lifetime?.km!=null ? fmt(d.lifetime.km,0) : '—';
+  $('kLifeSub').textContent = d.lifetime?.saved_km!=null ? `Saved vs petrol: ${fmt(d.lifetime.saved_km,0)} km eq.` : 'Tracked by dashboard';
+
+  renderRecentTrips(d);
+  renderTripPage(d);
+  renderCharging(d);
+  renderFuel(d);
+}
+
+function calcFuelEff(d){
+  // Prefer car-reported L/100km (live/cluster)
+  const l100 = d?.fuel?.l_100;
+  if(l100>0) return 100/l100;
+  // Fallback: compute from fuel entries with odometer
+  const e=FUEL_ENTRIES.get().slice().filter(x=>(+x.litres)>0 && (+x.odo)>0).sort((a,b)=>(+a.odo)-(+b.odo));
+  let km=0, L=0;
+  for(let i=1;i<e.length;i++){ const dk=(+e[i].odo)-(+e[i-1].odo); if(dk>0 && dk<2000){ km+=dk; L+=+e[i].litres; } }
+  if(km>0 && L>0) return km/L;
+  return null;
+}
+
+function renderRecentTrips(d){
+  const trips=(d.outings||[]).slice(0,6);
+  const body=$('recentTripsBody'); if(!body) return;
+  if(!trips.length){ body.innerHTML='<tr><td colspan="5" class="muted">No trips yet.</td></tr>'; return; }
+  body.innerHTML = trips.map(t=>{
+    const when = esc(t.day||'') + ' ' + esc(t.from||'');
+    const route = esc(t.from||'') + (t.to && t.to!==t.from ? ' → '+esc(t.to) : '');
+    return `<tr class="clickable" onclick="focusTrip(${t.start_ts||0},${t.end_ts||0})"><td class="mono">${when}</td><td>${route}</td><td class="right mono">${fmt(t.km,0)} km</td><td class="right mono">${fmt(t.min,0)} min</td><td class="right mono">${t.avg_kmh!=null?fmt(t.avg_kmh,0)+' km/h':'—'}</td></tr>`;
+  }).join('');
+}
+
+function renderTripPage(d){
+  const trips=(d.outings||[]);
+  $('tripCount').textContent = trips.length ? (trips.length + ' shown') : '—';
+  const body=$('tripsBody');
+  if(!trips.length){ body.innerHTML='<tr><td colspan="5" class="muted">No trips yet.</td></tr>'; return; }
+  body.innerHTML = trips.map(t=>{
+    const when = esc(t.day||'') + ' ' + esc(t.from||'');
+    const route = esc(t.from||'') + (t.to && t.to!==t.from ? ' → '+esc(t.to) : '');
+    const has = t.start_ts && t.end_ts;
+    return `<tr class="${has?'clickable':''}" onclick="focusTrip(${t.start_ts||0},${t.end_ts||0})"><td class="mono">${when}</td><td>${route}</td><td class="right mono">${fmt(t.km,0)} km</td><td class="right mono">${fmt(t.min,0)} min</td><td class="right mono">${t.avg_kmh!=null?fmt(t.avg_kmh,0)+' km/h':'—'}</td></tr>`;
+  }).join('');
+}
+
+function renderCharging(d){
+  const c=d.charging||{};
+  $('cWeekKwh').textContent = c.week_kwh!=null?fmt(c.week_kwh,1):'—';
+  $('cMonthKwh').textContent = c.month_kwh!=null?fmt(c.month_kwh,1):'—';
+  $('cWeekSub').textContent = (c.week!=null? `${c.week} sessions` : '—');
+  $('cMonthSub').textContent = (c.month!=null? `${c.month} sessions` : '—');
+  $('cHomeTotal').textContent = money(homeChargeTotal());
+  $('cDcTotal').textContent = money(dcChargeTotal());
+
+  const sessions=(c.history||[]).slice().reverse(); // newest first
+  $('sessCount').textContent = sessions.length ? `${sessions.length} sessions` : '—';
+  const body=$('sessBody');
+  if(!sessions.length){ body.innerHTML='<tr><td colspan="7" class="muted">No sessions yet.</td></tr>'; return; }
+  body.innerHTML = sessions.map((s,idx)=>{
+    const k=sessKey(s);
+    const type=sessType(s);
+    const rate=sessRate(s);
+    const kwh=sessKwh(s);
+    const cost=sessCost(s);
+    const when = esc(s.dt || s.day || '');
+    const soc = (s.soc0!=null&&s.soc1!=null) ? `${s.soc0}% → ${s.soc1}%` : '—';
+    const mins = s.min!=null ? `${fmt(s.min,0)} min` : '';
+    const meta = [soc, mins].filter(Boolean).join(' · ');
+    return `<tr>
+      <td class="mono">${when}</td>
+      <td>${meta}</td>
+      <td>
+        <select class="input" style="padding:6px 8px;min-width:92px" data-sess-type="${esc(k)}">
+          <option value="AC" ${type==='AC'?'selected':''}>AC / home</option>
+          <option value="DC" ${type==='DC'?'selected':''}>DC / paid</option>
+        </select>
+      </td>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="muted">Rs</span>
+          <input class="input" style="padding:6px 8px;max-width:110px" type="number" step="0.1" min="0" placeholder="0" value="${rate?esc(rate):''}" data-sess-rate="${esc(k)}">
+          <span class="muted">/kWh</span>
+        </div>
+      </td>
+      <td class="right mono">${fmt(kwh,2)}</td>
+      <td class="right mono">${s.avg_kw!=null?fmt(s.avg_kw,1):'—'}</td>
+      <td class="right mono">${money(cost)}</td>
+    </tr>`;
+  }).join('');
+
+  body.querySelectorAll('[data-sess-rate]').forEach(inp=>{
+    inp.addEventListener('change', ()=>{
+      const k=inp.getAttribute('data-sess-rate'); const rates=SESS_RATES.get();
+      const v=inp.value; rates[k]= (v===''? '' : (+v));
+      SESS_RATES.set(rates);
+      renderCharging(DATA); renderOverview(DATA);
+    });
+  });
+  body.querySelectorAll('[data-sess-type]').forEach(sel=>{
+    sel.addEventListener('change', ()=>{
+      const k=sel.getAttribute('data-sess-type'); const types=SESS_TYPES.get();
+      types[k]=sel.value; SESS_TYPES.set(types);
+      renderCharging(DATA); renderOverview(DATA);
+    });
+  });
+}
+
+function renderFuel(d){
+  const tank=FUEL_TANK.get();
+  const t=fuelTotals();
+  const used=fuelConsumedLitres();
+  const pct = d&&d.fuel ? d.fuel.pct : null;
+  const remain = (tank>0 && pct>=0 && pct<=100) ? Math.max(0, Math.min(tank, tank*pct/100)) : null;
+  $('fUsed').textContent = used==null ? '—' : fmt(used,1);
+  $('fLeft').textContent = remain==null ? '—' : fmt(remain,1);
+  $('fLeftSub').textContent = `Tank ${fmt(tank,0)} L` + (pct!=null ? ` · car reports ${fmt(pct,0)}%` : '');
+  $('fCostUsed').textContent = money(fuelConsumedCost());
+  $('fCostUsedSub').textContent = used==null ? 'Add tank % / fill data' : `Used ~${fmt(used,1)} L (from ${fmt(t.litres,1)} L logged)`;
+  $('fCostAll').textContent = money(t.cost);
+  $('fCostAllSub').textContent = `${t.count} fill entries · ${fmt(t.litres,1)} L logged`;
+
+  // settings inputs
+  $('fuelTank').value = tank;
+  $('maintTotal').value = MAINT_COST.get() || 0;
+  const cfg=FUEL_CFG.get();
+  $('fuelPriceRef').value = cfg.price ?? 385;
+  $('fuelKmlRef').value = cfg.kml ?? 10;
+
+  // fuel log
+  const entries=FUEL_ENTRIES.get().map((x,i)=>({x,i})).sort((a,b)=>{
+    const da=a.x.date||''; const db=b.x.date||'';
+    if(da!==db) return da<db?1:-1; return b.i-a.i;
+  });
+  $('fuelLogCount').textContent = entries.length ? `${entries.length} entries` : '—';
+  const body=$('fuelLogBody');
+  if(!entries.length){ body.innerHTML='<tr><td colspan="6" class="muted">No fuel entries yet.</td></tr>'; return; }
+  body.innerHTML = entries.map(({x,i})=>{
+    const cost = (+x.litres||0) * (+x.price||0);
+    return `<tr>
+      <td class="mono">${esc(x.date || x.dt || '—')}</td>
+      <td class="right mono">${fmt(+x.litres||0,2)}</td>
+      <td class="right mono">Rs ${fmt(+x.price||0,2)}</td>
+      <td class="right mono">${money(cost)}</td>
+      <td class="right mono">${x.odo?fmt(+x.odo,0):'—'}</td>
+      <td class="right"><button class="btn" style="padding:6px 10px" onclick="delFuel(${i})">Remove</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function delFuel(i){
+  const a=FUEL_ENTRIES.get(); a.splice(i,1); FUEL_ENTRIES.save(a);
+  renderFuel(DATA); renderOverview(DATA);
+}
+
+$('addFuelBtn').addEventListener('click', ()=>{
+  const date = $('fuelDate').value || new Date().toISOString().slice(0,10);
+  const litres = +$('fuelLitres').value;
+  const price = +$('fuelPriceL').value;
+  const odo = $('fuelOdo').value ? +$('fuelOdo').value : null;
+  if(!(litres>0) || !(price>0)){ $('fuelAddMsg').textContent='Enter litres and price.'; return; }
+  const a=FUEL_ENTRIES.get();
+  a.push({date, litres:+litres.toFixed(2), price:+price.toFixed(2), odo});
+  FUEL_ENTRIES.save(a);
+  $('fuelLitres').value=''; $('fuelOdo').value='';
+  $('fuelAddMsg').textContent='Saved.';
+  setTimeout(()=>$('fuelAddMsg').textContent='', 1500);
+  renderFuel(DATA); renderOverview(DATA);
+});
+
+$('fuelTank').addEventListener('change', ()=>{ FUEL_TANK.set($('fuelTank').value); renderFuel(DATA); renderOverview(DATA); });
+$('maintTotal').addEventListener('change', ()=>{ MAINT_COST.set($('maintTotal').value); renderFuel(DATA); renderOverview(DATA); });
+$('fuelPriceRef').addEventListener('change', ()=>{ const c=FUEL_CFG.get(); c.price=+$('fuelPriceRef').value||385; FUEL_CFG.set(c); renderFuel(DATA); renderOverview(DATA); });
+$('fuelKmlRef').addEventListener('change', ()=>{ const c=FUEL_CFG.get(); c.kml=+$('fuelKmlRef').value||10; FUEL_CFG.set(c); renderFuel(DATA); renderOverview(DATA); });
+
+// Default fuel date to today
+$('fuelDate').value = new Date().toISOString().slice(0,10);
+
+// -------- Map / location / trips --------
+let map=null, mapLayer=null, carMarker=null, routeLine=null;
+function initMap(){
+  if(map) return map;
+  map = L.map('map', {zoomControl:true});
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'&copy; OpenStreetMap'}).addTo(map);
+  mapLayer = L.layerGroup().addTo(map);
+  map.setView([31.5,74.3], 11); // Lahore-ish default
+  return map;
+}
+function clearMap(){ if(mapLayer) mapLayer.clearLayers(); carMarker=null; routeLine=null; }
+function showCarOnMap(lat, lon, label){
+  initMap(); clearMap();
+  carMarker = L.marker([lat,lon]).addTo(mapLayer).bindPopup(label||'Car location');
+  map.setView([lat,lon], 15);
+}
+async function loadLocation(show){
+  try{
+    const r = await fetch('api/location', {cache:'no-store'});
+    if(!r.ok) throw 0;
+    const d = await r.json();
+    const lat=d.lat ?? d.latitude; const lon=d.lon ?? d.lng ?? d.longitude;
+    if(lat!=null && lon!=null){
+      $('locStatus').textContent = d.ts ? new Date(d.ts*1000).toLocaleString() : (d.dt || d.updated || 'Location available');
+      $('locCoords').textContent = (+lat).toFixed(5) + ', ' + (+lon).toFixed(5);
+      if(show) showCarOnMap(+lat,+lon, 'Last known car location');
+      return {lat:+lat, lon:+lon, raw:d};
+    }
+  }catch(e){}
+  $('locStatus').textContent = 'No location saved yet.';
+  $('locCoords').textContent = '—';
+  return null;
+}
+$('refreshLocBtn').addEventListener('click', ()=>loadLocation(true));
+$('showCarBtn').addEventListener('click', ()=>loadLocation(true));
+
+async function focusTrip(start,end){
+  showPage('trips');
+  initMap();
+  if(!start || !end){ await loadLocation(true); return; }
+  try{
+    const r = await fetch(`api/route?from=${encodeURIComponent(start)}&to=${encodeURIComponent(end)}`, {cache:'no-store'});
+    if(!r.ok) throw 0;
+    const d = await r.json();
+    const pts = (d.points||d.path||[]).map(p=>{
+      if(Array.isArray(p)) return [ +p[0], +p[1] ];
+      return [ +(p.lat??p.latitude), +(p.lon??p.lng??p.longitude) ];
+    }).filter(p=>isFinite(p[0])&&isFinite(p[1]));
+    if(pts.length>1){
+      clearMap();
+      routeLine = L.polyline(pts, {color:'#65d48b', weight:4, opacity:0.9}).addTo(mapLayer);
+      L.circleMarker(pts[0],{radius:5,color:'#7ab7ff'}).addTo(mapLayer).bindPopup('Start');
+      L.circleMarker(pts[pts.length-1],{radius:5,color:'#65d48b'}).addTo(mapLayer).bindPopup('End');
+      map.fitBounds(routeLine.getBounds(), {padding:[20,20]});
+      $('mapCap').textContent = 'Trip route';
+      return;
+    }
+  }catch(e){}
+  $('mapCap').textContent = 'No route points for this trip (showing car location)';
+  await loadLocation(true);
+}
+
+// -------- Month / day details --------
+async function loadMonth(key){
+  MONTH_KEY = key;
+  try{
+    const r = await fetch('api/history?month='+encodeURIComponent(key), {cache:'no-store'});
+    if(!r.ok) throw 0;
+    MONTH = await r.json();
+  }catch(e){ MONTH = {month:key, days:[], totals:{}}; }
+  renderMonth();
+}
+function shiftMonth(delta){
+  const [y,m] = (MONTH_KEY || new Date().toISOString().slice(0,7)).split('-').map(Number);
+  const dt = new Date(y, m-1+delta, 1);
+  const key = dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0');
+  loadMonth(key);
+}
+$('calPrev').addEventListener('click', ()=>shiftMonth(-1));
+$('calNext').addEventListener('click', ()=>shiftMonth(1));
+
+function dayChargeInfo(x, month){
+  // Match this day's charging sessions against the car's stored charging history and use the
+  // exact per-session AC/DC rate the user entered (never the server's tariff/chg_cost).
+  const c=(DATA&&DATA.charging)||{};
+  const day=parseInt(String(x.d),10), at=x.at||'';
+  const hist=(c.history||[]).filter(h=>{
+    const dt=String(h.dt||h.start_dt||'');
+    const d=parseInt(dt.split(' ')[0].split('-').pop(),10);
+    const hm=(dt.match(/(\d{1,2}:\d{2})/)||[])[1];
+    return d===day && (!at || hm===at);
+  });
+  let cost=0, kwh=0, rs=0;
+  hist.forEach(o=>{ cost+=sessCost(o); kwh+=sessKwh(o); rs+=sessRate(o); });
+  return {cost:Math.round(cost), kwh:+kwh.toFixed(1), rate:hist.length?rs/hist.length:0, count:hist.length};
+}
+function dayCost(x){
+  // Driving cost: battery energy at home rate (Rs 0/kWh solar) + estimated fuel used.
+  const evKwh = +(x.kwh||0);
+  const evCost = evKwh * 0;
+  const fuelL = +(x.fuel_l||0);
+  const fuelCost = fuelL * fuelAvgPerL();
+  const c = evCost + fuelCost;
+  return c>0 ? c : null;
+}
+function renderMonth(){
+  const m = MONTH || {month:MONTH_KEY, days:[], totals:{}};
+  $('calTitle').textContent = m.month || MONTH_KEY || '—';
+  const t=m.totals||{};
+  const daysAll=(m.days||[]);
+  const chargeCost=daysAll.reduce((a,x)=>a+dayChargeInfo(x,m.month).cost,0);
+  $('calTotals').textContent = `${fmt(t.km||0,0)} km · ${fmt(t.kwh||0,1)} kWh EV · fuel ${fmt(daysAll.reduce((a,x)=>a+(+x.fuel_l||0),0),2)} L (est.)` + (chargeCost>0 ? ` · Charged ${money(chargeCost)}` : '');
+  const body=$('monthBody');
+  const days=(m.days||[]).filter(x=> (+x.km||0)>0 || (+x.kwh||0)>0 || (+x.fuel_l||0)>0 || (+x.chg_kwh||0)>0);
+  if(!days.length){ body.innerHTML='<tr><td colspan="6" class="muted">No data for this month.</td></tr>'; return; }
+  body.innerHTML = days.map((x,idx)=>{
+    const day = String(x.d||'').padStart(2,'0');
+    const date = (m.month||'') + '-' + day;
+    const ev = (x.kwh!=null?fmt(x.kwh,1)+' kWh':'—') + (x.ev_km?` <span class="muted">(${fmt(x.ev_km,0)} km EV)</span>`:'');
+    const fuel = (x.fuel_l?fmt(x.fuel_l,2)+' L':'—') + (x.fuel_km?` <span class="muted">(${fmt(x.fuel_km,0)} km fuel)</span>`:'');
+    const eff = x.eff!=null ? fmt(x.eff,1) : '—';
+    const cost = dayCost(x);
+    return `<tr class="clickable" onclick="showDayDetail(${idx})">
+      <td class="mono">${esc(date)}</td>
+      <td class="right mono">${fmt(x.km||0,0)} km</td>
+      <td class="right">${ev}</td>
+      <td class="right">${fuel}</td>
+      <td class="right mono">${eff}</td>
+      <td class="right mono">${cost==null?'—':money(cost)}</td>
+    </tr>`;
+  }).join('');
+}
+window.showDayDetail = function(idx){
+  const m=MONTH||{}; const days=(m.days||[]).filter(x=> (+x.km||0)>0 || (+x.kwh||0)>0 || (+x.fuel_l||0)>0 || (+x.chg_kwh||0)>0);
+  const x=days[idx]; if(!x) return;
+  const day = String(x.d||'').padStart(2,'0');
+  const date = (m.month||'') + '-' + day;
+  const evKwh=+(x.kwh||0), fuelL=+(x.fuel_l||0);
+  const fuelCost=fuelL*fuelAvgPerL();
+  const feDay = (fuelL>0 && (+(x.fuel_km||0)>0 || +(x.km||0)>0)) ? (((+(x.fuel_km||0))>0?+(x.fuel_km||0):+(x.km||0))/fuelL) : null;
+  const el=$('dayDetail');
+  el.style.display='block';
+  el.innerHTML = `<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
+    <div><div style="font-weight:700;font-size:15px">${esc(date)}</div><div class="muted" style="margin-top:4px">Daily breakdown (estimated)</div></div>
+    <div class="tag ${fuelL>0?'warn':'good'}">${fuelL>0?'EV + Fuel':'EV only / no fuel detected'}</div>
+  </div>
+  <div class="kpi-grid" style="margin-top:14px">
+    <div class="kpi"><div class="k">Distance</div><div class="v">${fmt(x.km||0,0)} <span style="font-size:13px;color:var(--muted)">km</span></div></div>
+    <div class="kpi"><div class="k">Battery energy (SoC drop)</div><div class="v">${fmt(evKwh,2)} <span style="font-size:13px;color:var(--muted)">kWh</span></div><div class="s">${x.ev_km?fmt(x.ev_km,0)+' km EV range used':''}${(x.ev_km && (x.fuel_km||0)>0)?' · ':''}${(x.fuel_km||0)>0?'fuel also used':''}</div></div>
+    <div class="kpi"><div class="k">Fuel used (est.)</div><div class="v">${fuelL>0?fmt(fuelL,2):'—'} <span style="font-size:13px;color:var(--muted)">L</span></div><div class="s">${x.fuel_km?fmt(x.fuel_km,0)+' km on fuel':''}${(feDay?` · ${fmt(feDay,1)} km/L`:'')}${fuelL>0?` · ${money(fuelCost)}`:''}</div></div>
+    <div class="kpi"><div class="k">EV efficiency</div><div class="v">${x.eff!=null?fmt(x.eff,1):'—'} <span style="font-size:13px;color:var(--muted)">kWh/100km</span></div><div class="s">Fuel-heavy/HEV-held trips may show low battery energy but real fuel use.</div></div>
+  </div>
+  ${(()=>{ const ci=dayChargeInfo(x, m.month); return ci.count>0 || (+x.chg_kwh||0)>0 ? `<div class="row" style="margin-top:12px"><div><div class="k">Charged (your session rates)</div><div class="v">${fmt(ci.kwh,1)} kWh billed × Rs ${fmt(ci.rate,2)}/kWh = ${money(ci.cost)}</div></div></div>` : ''; })()}
+  <div class="note" style="margin-top:12px">Note: On HEV/Smart mode the engine can keep battery % around a set level while using fuel. That means battery energy can look small even on a long fuel-driven trip — use the fuel-used and km/L lines for those trips. Values are estimates from car-reported signals.</div>`;
+}
+
+async function loadAll(){
+  try{
+    const r = await fetch('api/summary', {cache:'no-store'});
+    if(r.status===401){ location.href='login.html'; return; }
+    DATA = await r.json();
+    setStatus(DATA);
+    renderOverview(DATA);
+    // load month for current month on first load
+    if(!MONTH_KEY){
+      const now = new Date();
+      MONTH_KEY = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
+    }
+    loadMonth(MONTH_KEY);
+    loadLocation(false);
+  }catch(e){
+    $('statusText').textContent = 'Could not load data';
+    console.error(e);
+  }
+}
+
+// Init
+initMap();
+loadAll();
+setInterval(loadAll, 60000);
+</script>
+</body>
+</html>
