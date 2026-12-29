@@ -137,6 +137,55 @@ tr:hover td{background:#1e2327}
   .topbar{padding:16px 18px;position:static}.content{padding:18px}
   .cards4,.cards3,.cards2,.stats-row,.form-grid,.kpi-grid{grid-template-columns:1fr}.vehicle-name{font-size:24px}
 }
+/* Diagnostics & Analytics */
+.inspect-wrap{position:relative;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#232b2f,#15191b);border:1px solid var(--line);border-radius:14px;padding:14px;min-height:240px;overflow:hidden}
+.inspect-photo{max-width:100%;max-height:250px;border-radius:10px;display:block}
+.topview{position:relative;width:230px;height:320px;border:2px solid #3a454b;border-radius:32px;background:linear-gradient(180deg,#1c2226,#15191b)}
+.topview .cab{position:absolute;left:20px;right:20px;top:78px;height:150px;border:1px solid #303940;border-radius:18px;background:#1b2125}
+.topview .label{position:absolute;left:0;right:0;text-align:center;font-size:10px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+.topview .label.f{top:10px}.topview .label.r{bottom:10px}
+.topview .door{position:absolute;padding:4px 6px;border-radius:6px;font-size:10px;font-weight:600;border:1px solid var(--line2);background:#232b30;white-space:nowrap}
+.topview .door.open{color:var(--warn);border-color:rgba(242,195,92,.4);background:rgba(242,195,92,.1)}
+.topview .door.fl{left:8px;top:96px}.topview .door.fr{right:8px;top:96px}
+.topview .door.rl{left:8px;bottom:96px}.topview .door.rr{right:8px;bottom:96px}
+.topview .wheel{position:absolute;width:52px;padding:5px 4px;border-radius:9px;background:#1b2428;border:1px solid #3b494f;text-align:center;font-size:10px;font-weight:700;color:var(--text)}
+.topview .wheel.warn{border-color:var(--warn);color:var(--warn)}
+.topview .wheel.fl{left:-20px;top:30px}.topview .wheel.fr{right:-20px;top:30px}
+.topview .wheel.rl{left:-20px;bottom:30px}.topview .wheel.rr{right:-20px;bottom:30px}
+.tyre-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tyre-card{padding:14px;border:1px solid var(--line);border-radius:12px;background:#1b2023;text-align:center}
+.tyre-card .pos{font-size:11px;color:var(--muted);font-weight:700;letter-spacing:.06em}
+.tyre-card .v{font-size:24px;font-weight:700;margin-top:6px;letter-spacing:-.02em}
+.tyre-card .u{font-size:12px;color:var(--muted);font-weight:600}
+.tyre-card .s{font-size:11px;color:var(--muted);margin-top:6px}
+.tyre-grid + .tyre-grid{margin-top:12px}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--muted);padding:7px 12px;font-size:12px;font-weight:600}
+.seg button.active{background:var(--accentBg);color:var(--accent)}
+.status-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.status-item{padding:14px;border:1px solid var(--line);border-radius:12px;background:#1b2023}
+.status-item .k{font-size:12px;color:var(--muted)}
+.status-item .v{font-size:20px;font-weight:700;margin-top:6px;letter-spacing:-.02em}
+.status-item .s{font-size:11px;color:var(--muted);margin-top:5px}
+.sys-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.sys-row:last-child{border-bottom:0}
+.sys-row .name{font-weight:600;font-size:13px}
+.sys-row .desc{color:var(--muted);font-size:12px;margin-top:3px}
+.daybars{display:flex;align-items:flex-end;gap:6px;height:220px;padding:8px 2px 0;overflow-x:auto}
+.daybar{flex:1;min-width:16px;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;cursor:pointer;border:0;background:transparent;padding:0}
+.daybar .b{width:100%;max-width:30px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,#7ee2a3,#3b9a67);min-height:2px}
+.daybar .b.zero{background:#2b3136}
+.daybar.sel .b{outline:2px solid #7ab7ff;outline-offset:2px}
+.daybar .l{font-size:10px;color:var(--muted);white-space:nowrap}
+.daybar .t{font-size:10px;color:#c7d2d8;min-height:13px}
+.cmp-legend{display:flex;gap:16px;font-size:11px;color:var(--muted);margin-top:10px}
+.swatch{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.pill{display:inline-block;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700}
+.pill.ok{background:rgba(101,212,139,.12);color:var(--accent)}
+.pill.warn{background:rgba(242,195,92,.12);color:var(--warn)}
+.pill.bad{background:rgba(255,110,110,.14);color:#ff8888}
+.pill.flat{background:#232a2e;color:var(--muted)}
+
 </style>
 </head>
 <body>
@@ -151,6 +200,8 @@ tr:hover td{background:#1e2327}
       <button data-page="trips"><span class="ico">↦</span>Trips</button>
       <button data-page="charging"><span class="ico">⚡</span>Charging</button>
       <button data-page="fuel"><span class="ico">⛽</span>Fuel & Costs</button>
+      <button data-page="analytics"><span class="ico">◫</span>Analytics</button>
+      <button data-page="diagnostics"><span class="ico">✚</span>Diagnostics</button>
       <button data-page="settings"><span class="ico">⚙</span>Settings</button>
     </nav>
     <div class="side-meta">
@@ -396,6 +447,153 @@ tr:hover td{background:#1e2327}
   </div>
 </div>
 
+      <section class="page" id="page-diagnostics">
+        <div class="split">
+          <div class="card">
+            <div class="card-h"><div><h3>Vehicle inspection</h3><div class="meta">Read-only status from your last saved car report</div></div>
+              <div style="display:flex;gap:8px;align-items:center"><span class="tag" id="diagOnlineTag">—</span></div>
+            </div>
+            <div class="card-b">
+              <div class="inspect-wrap" id="diag3dWrap">
+                <img id="diagCarImg" class="inspect-photo" src="car-generic.svg" alt="Jaecoo J7 PHEV">
+              </div>
+              <div class="inspect-wrap" id="diagTopWrap" style="display:none">
+                <div class="topview">
+                  <div class="label f">Front</div>
+                  <div class="cab"></div>
+                  <div class="door fl" id="tvDoorFL">FL —</div>
+                  <div class="door fr" id="tvDoorFR">FR —</div>
+                  <div class="door rl" id="tvDoorRL">RL —</div>
+                  <div class="door rr" id="tvDoorRR">RR —</div>
+                  <div class="wheel fl" id="tvWheelFL">FL —</div>
+                  <div class="wheel fr" id="tvWheelFR">FR —</div>
+                  <div class="wheel rl" id="tvWheelRL">RL —</div>
+                  <div class="wheel rr" id="tvWheelRR">RR —</div>
+                  <div class="label r">Rear</div>
+                </div>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px">
+                <div class="seg"><button id="diagView3d" class="active">3D view</button><button id="diagViewTop">Top view</button></div>
+                <div class="muted" style="font-size:12px" id="diagUpdated">Last reading: —</div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px" id="diagStatusRow"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><div><h3>Vehicle status</h3><div class="meta">Latest reported values</div></div></div>
+            <div class="card-b">
+              <div class="status-grid" id="vehStatusGrid"></div>
+              <div class="note" style="margin-top:12px" id="diagStatusNote">Values come from the last status frame saved by your logger. No commands are sent to the car.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card section-gap">
+          <div class="card-h">
+            <div><h3>Tire pressure</h3><div class="meta" id="tyreMeta">—</div></div>
+            <div style="display:flex;gap:10px;align-items:center">
+              <span class="tag" id="tyreStatusTag">—</span>
+              <div class="seg" id="tyreUnitBtns"><button data-unit="bar">bar</button><button data-unit="psi">psi</button><button data-unit="kpa">kPa</button></div>
+            </div>
+          </div>
+          <div class="card-b">
+            <div class="tyre-grid" id="tyreCards"></div>
+            <div class="note" style="margin-top:12px" id="tyreNote">—</div>
+          </div>
+        </div>
+
+        <div class="grid cards2 section-gap">
+          <div class="card">
+            <div class="card-h"><div><h3>Doors & windows</h3><div class="meta">Reported body state</div></div></div>
+            <div class="card-b table-wrap">
+              <table>
+                <thead><tr><th>Position</th><th>Door</th><th>Window</th></tr></thead>
+                <tbody id="doorsBody"></tbody>
+              </table>
+              <div class="note" style="margin-top:10px" id="doorsNote">—</div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-h"><div><h3>Vehicle systems</h3><div class="meta" id="systemsCap">—</div></div><span class="tag good" id="systemsOverall">—</span></div>
+            <div class="card-b" id="systemsBody"></div>
+          </div>
+        </div>
+
+        <div class="grid cards2 section-gap">
+          <div class="card">
+            <div class="card-h"><div><h3>Consumption</h3><div class="meta">Car-reported + calculated</div></div></div>
+            <div class="card-b"><div class="kpi-grid" id="consumptionGrid"></div></div>
+          </div>
+          <div class="card">
+            <div class="card-h"><div><h3>Access details</h3><div class="meta">Last reading & sensor times</div></div></div>
+            <div class="card-b"><div class="list" id="accessBody"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" id="page-analytics">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px">
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="btn" id="anMonthPrev">‹</button>
+            <div class="muted mono" id="anMonthTitle" style="min-width:120px;text-align:center;font-weight:700;color:var(--text)">—</div>
+            <button class="btn" id="anMonthNext">›</button>
+          </div>
+          <button class="btn" id="anMonthThis">Current month</button>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><div><h3>Trip summary</h3><div class="meta" id="anSummaryMeta">Distance, energy and cost for the selected month</div></div><span class="tag" id="anTripsTag">—</span></div>
+          <div class="card-b">
+            <div class="status-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))" id="anSummaryGrid"></div>
+            <div class="note" style="margin-top:14px" id="anSummaryNote">—</div>
+          </div>
+        </div>
+
+        <div class="card section-gap">
+          <div class="card-h">
+            <div><h3>Compare periods</h3><div class="meta">Selected month vs previous month</div></div>
+            <div style="display:flex;gap:10px;align-items:center">
+              <label class="muted" style="font-size:12px">Metric</label>
+              <select class="input" id="anCmpMetric" style="padding:7px 10px;min-width:150px">
+                <option value="km">Distance</option>
+                <option value="kwh">EV energy</option>
+                <option value="fuel_l">Fuel used</option>
+                <option value="cost">Estimated cost</option>
+              </select>
+            </div>
+          </div>
+          <div class="card-b">
+            <div class="status-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:14px" id="anCmpTotals"></div>
+            <div class="daybars" id="anCmpChart"></div>
+            <div class="cmp-legend"><span><i class="swatch" style="background:#65d48b"></i>Selected month</span><span><i class="swatch" style="background:#4b7ea8"></i>Previous month</span></div>
+          </div>
+        </div>
+
+        <div class="grid cards2 section-gap">
+          <div class="card">
+            <div class="card-h"><div><h3>Energy purchased</h3><div class="meta">Charging sessions & fuel fills in this month</div></div></div>
+            <div class="card-b">
+              <div class="kpi-grid" id="anEnergyGrid"></div>
+              <div class="table-wrap" style="margin-top:14px">
+                <table>
+                  <thead><tr><th>Charging by location</th><th class="right">Billed kWh</th><th class="right">Cost</th></tr></thead>
+                  <tbody id="anChargeLocBody"></tbody>
+                </table>
+              </div>
+              <div class="note" style="margin-top:12px">Charging cost uses the AC/DC type and Rs/kWh rates you entered on the Charging tab. Fuel purchases come from your dated fill log.</div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-h"><div><h3>Distance by day</h3><div class="meta">Tap a day to see its trips and energy split</div></div></div>
+            <div class="card-b">
+              <div class="daybars" id="anDayChart"></div>
+              <div id="anDayDetail" class="note" style="margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#191d20;display:none"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
 <script>
 const $ = (id)=>document.getElementById(id);
 const fmt = (n,d=0)=> (n==null || !isFinite(n)) ? '—' : Number(n).toLocaleString(undefined,{maximumFractionDigits:d,minimumFractionDigits:d});
@@ -407,9 +605,11 @@ let DATA=null, MONTH=null, MONTH_KEY=null;
 function showPage(name){
   document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active', p.id==='page-'+name));
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active', b.dataset.page===name));
-  const titles={overview:'Overview',trips:'Trips',charging:'Charging',fuel:'Fuel & Costs',settings:'Settings'};
+  const titles={overview:'Overview',trips:'Trips',charging:'Charging',fuel:'Fuel & Costs',analytics:'Analytics',diagnostics:'Diagnostics',settings:'Settings'};
   $('pageTitle').textContent=titles[name]||name;
   if(name==='trips') setTimeout(()=>{ try{ map.invalidateSize(); }catch(e){} }, 60);
+  if(name==='analytics' && (!MONTH || MONTH_KEY!==ANALYTICS.month)) loadAnalyticsMonth(ANALYTICS.month||MONTH_KEY||monthKeyNow());
+  if(name==='diagnostics') renderDiagnostics(DATA);
 }
 document.querySelectorAll('#nav button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
 $('refreshBtn').addEventListener('click',()=>loadAll());
@@ -593,6 +793,7 @@ function renderOverview(d){
   renderTripPage(d);
   renderCharging(d);
   renderFuel(d);
+  renderDiagnostics(d);
 }
 
 function calcFuelEff(d){
@@ -919,6 +1120,301 @@ window.showDayDetail = function(idx){
   <div class="note" style="margin-top:12px">Note: On HEV/Smart mode the engine can keep battery % around a set level while using fuel. That means battery energy can look small even on a long fuel-driven trip — use the fuel-used and km/L lines for those trips. Values are estimates from car-reported signals.</div>`;
 }
 
+// -------- Diagnostics (read-only) --------
+const TIRE_NAMES = {FL:'Front left',FR:'Front right',RL:'Rear left',RR:'Rear right'};
+const DOOR_BITS = {FL:1,FR:2,RL:4,RR:8};
+let tyreDisp = null;
+function tyreUnit(d){ return tyreDisp || (d&&d.tyre_unit) || 'psi'; }
+function kpaFrom(v,u){ if(v==null||!isFinite(+v)) return null; const n=+v;
+  if(u==='bar') return n*100; if(u==='kpa') return n; return n/0.145038; }
+function convTyre(v,from,to){ const k=kpaFrom(v,from); if(k==null) return null;
+  if(to==='bar') return k/100; if(to==='kpa') return k; return k*0.145038; }
+function genTags(list){ return list.map(([txt,cls])=>`<span class="tag ${cls||''}">${esc(txt)}</span>`).join(''); }
+function sysPill(state){
+  const s=String(state||'').toLowerCase();
+  if(['ok','normal','closed','locked','good','optimal'].includes(s)) return '<span class="pill ok">Normal</span>';
+  if(['low','due','partial','warn','check tyres','critical','open','unlocked'].includes(s)) return '<span class="pill warn">'+esc(state)+'</span>';
+  return '<span class="pill flat">'+esc(state??'—')+'</span>';
+}
+function diagStatusItem(k,v,s){
+  return `<div class="status-item"><div class="k">${esc(k)}</div><div class="v">${v}</div>${s?`<div class="s">${s}</div>`:''}</div>`;
+}
+function renderDiagnostics(d){
+  if(!d) return;
+  const tc = d.tyre_unit || 'psi';
+  const unit = tyreUnit(d);
+  document.querySelectorAll('#tyreUnitBtns button').forEach(b=>b.classList.toggle('active', b.dataset.unit===unit));
+  $('diagOnlineTag').textContent = d.online ? 'Online' : 'No recent signal';
+  $('diagOnlineTag').className = 'tag ' + (d.online?'good':'warn');
+  $('diagUpdated').textContent = d.updated ? ('Last reading: '+d.updated+(d.age_min!=null?` (${fmt(d.age_min,1)} min ago)`:'')) : 'No reading yet';
+  const img = d.car_image || 'car-generic.svg';
+  $('diagCarImg').src = img;
+  $('diagCarImg').onerror = ()=>{ $('diagCarImg').src='car-generic.svg'; };
+
+  const unlocked = d.unlocked===true;
+  const tags = [
+    [d.unlocked==null?'Lock unknown':(unlocked?'Unlocked':'Locked'), unlocked?'warn':'good'],
+    [d.moving?'Driving':'Parked','good'],
+    [d.charging&&d.charging.active?`Charging${d.charging.rate_kw?` · ${fmt(d.charging.rate_kw,1)} kW`:''}`:'Not charging',(d.charging&&d.charging.active)?'warn':''],
+    [d.trunk_open?'Trunk open':'Trunk closed', d.trunk_open?'warn':''],
+    [d.sunroof_open?'Sunroof open':'Sunroof closed', d.sunroof_open?'warn':'']
+  ];
+  $('diagStatusRow').innerHTML = genTags(tags);
+
+  // Top view schematic
+  const tyres = {}; (d.tpms||[]).forEach(t=>tyres[t.pos]=t);
+  const ws = Array.isArray(d.window_state)?d.window_state:[];
+  const doorNames = {FL:'Front left',FR:'Front right',RL:'Rear left',RR:'Rear right'};
+  const wIdx = {FL:0,FR:1,RL:2,RR:3};
+  ['FL','FR','RL','RR'].forEach(pos=>{
+    const mask = DOOR_BITS[pos];
+    const doorOpen = (typeof d.doors==='number') ? !!(d.doors & mask) : null;
+    const dEl = $('tvDoor'+pos);
+    dEl.textContent = pos+' '+(doorOpen==null?'—':(doorOpen?'OPEN':'Closed'));
+    dEl.className = 'door '+pos.toLowerCase()+(doorOpen?' open':'');
+    const t = tyres[pos];
+    const val = t&&t.valid ? convTyre(t.psi, tc, unit) : null;
+    const wEl = $('tvWheel'+pos);
+    wEl.textContent = pos+' '+(val==null?'—':fmt(val, unit==='kpa'?0:2));
+    wEl.className = 'wheel '+pos.toLowerCase()+(t&&t.warn?' warn':'');
+  });
+
+  // Tyre pressure
+  const unitLbl = unit==='kpa'?'kPa':unit;
+  $('tyreMeta').textContent = d.tpms_updated ? `Last reading ${d.tpms_updated}` : 'Not reported by this car';
+  $('tyreStatusTag').textContent = d.tyre_status||'—';
+  $('tyreStatusTag').className = 'tag '+((d.tyre_status||'').toLowerCase()==='normal'?'good':'warn');
+  $('tyreCards').innerHTML = ['FL','FR','RL','RR'].map(pos=>{
+    const t=tyres[pos]||{};
+    const val=t.valid?convTyre(t.psi,tc,unit):null;
+    const temp=t.temp!=null?fmt(t.temp,0)+' °C':'';
+    const warn=t.warn||(val==null&&d.tpms_live);
+    return `<div class="tyre-card" style="${warn?'border-color:rgba(242,195,92,.4)':''}">
+      <div class="pos">${TIRE_NAMES[pos]}</div>
+      <div class="v">${val==null?'—':fmt(val,unit==='kpa'?0:2)} <span class="u">${unitLbl}</span></div>
+      <div class="s">${temp}${t.state?(' · '+esc(t.state)):''}</div>
+    </div>`;
+  }).join('');
+  $('tyreNote').textContent = d.tpms_live && (d.tpms||[]).some(t=>t.valid)
+    ? `Live tyre sensors · pressures converted from the car's ${tc} reading.`
+    : 'Your car does not send individual tyre pressure readings; only indirect tyre status may be available.';
+
+  // Doors & windows
+  $('doorsBody').innerHTML = ['FL','FR','RL','RR'].map(pos=>{
+    const mask=DOOR_BITS[pos];
+    const door=(typeof d.doors==='number')?(d.doors&mask?'Open':'Closed'):'—';
+    const win=ws[wIdx[pos]]!=null?String(ws[wIdx[pos]]):'—';
+    return `<tr><td><b>${doorNames[pos]}</b></td><td>${door==='Open'?'<span class="pill warn">Open</span>':esc(door)}</td><td>${win==='open'||win==='partial'?'<span class="pill warn">'+esc(win)+'</span>':esc(win)}</td></tr>`;
+  }).join('') + `<tr><td><b>Trunk</b></td><td colspan="2">${d.trunk_open==null?'—':(d.trunk_open?'<span class="pill warn">Open</span>':'Closed')}</td></tr>
+    <tr><td><b>Sunroof</b></td><td colspan="2">${d.sunroof?esc(d.sunroof):(d.sunroof_open?'open':'—')}</td></tr>`;
+  $('doorsNote').textContent = d.doors==null
+    ? 'Body-state bytes are not decoded for this vehicle; only clearly reported items are shown.'
+    : 'Door/window readings are decoded from the car status frame (model-specific decoding may vary).';
+
+  // Vehicle status
+  const v12 = d.volt12!=null ? fmt(d.volt12,2)+' V' : '—';
+  const v12s = d.volt12_status ? (d.volt12_status==='ok'?'7-day min '+fmt(d.volt12_min7d,2)+' V':'7-day rest min '+fmt(d.volt12_rest7d??d.volt12_min7d,2)+' V') : '';
+  $('vehStatusGrid').innerHTML = [
+    diagStatusItem('Odometer', d.odometer!=null?fmt(d.odometer,0)+' <span style="font-size:13px;color:var(--muted)">km</span>':'—',''),
+    diagStatusItem('Power', d.moving?'Driving':'Off / Parked', d.speed!=null?`Speed ${fmt(d.speed,0)} km/h`:''),
+    diagStatusItem('Charging', d.charging&&d.charging.active?'Active':'Not charging', d.charging&&d.charging.rate_kw?fmt(d.charging.rate_kw,1)+' kW':''),
+    diagStatusItem('12V battery', v12, v12s),
+    diagStatusItem('A/C setting', d.ac_on?`On · ${d.ac_temp_c!=null?fmt(d.ac_temp_c,0)+' °C':''}`:'Off', d.ac_temp_c!=null?`Set point ${fmt(d.ac_temp_c,0)} °C`:''),
+    diagStatusItem('Avg speed (recent)', d.avg_speed!=null?fmt(d.avg_speed,0)+' <span style="font-size:13px;color:var(--muted)">km/h</span>':'—','From logged driving')
+  ].join('');
+
+  // Vehicle systems
+  const bc=d.battery_care||{}, h=d.health||{};
+  const v12Bad = d.volt12_status && d.volt12_status!=='ok';
+  const tyreBad = d.tyre_status && d.tyre_status!=='Normal';
+  const bcBad = bc.state && bc.state!=='ok';
+  const systems = [
+    ['12V auxiliary battery', d.volt12_status?(d.volt12_status==='ok'?'Normal':d.volt12_status):'No reading', d.volt12_status==='ok'?'Resting 7-day min '+fmt(d.volt12_rest7d??d.volt12_min7d,2)+' V':'Check 12V battery health', d.volt12_status],
+    ['Tyre pressure monitor', d.tyre_status||'No reading', d.tpms_live?'Live sensor data':'Indirect status only', d.tyre_status],
+    ['Traction battery care', bc.state?(bc.state==='ok'?'Normal':bc.state):'No reading', bc.chemistry?`${String(bc.chemistry).toUpperCase()} · ${bc.balance_due?'balance due':(bc.days_to_due!=null?'balance in '+fmt(bc.days_to_due,0)+' days':'—')}`:'', bc.state],
+    ['Energy / powertrain', (d.energy&&d.energy.rating)?d.energy.rating:'No reading', d.powertrain?String(d.powertrain).toUpperCase()+' · '+(h.usable_kwh?fmt(h.usable_kwh,1)+' kWh usable':''):'', d.energy&&d.energy.rating],
+    ['Charging system', d.charging&&d.charging.active?'Charging':'Normal', d.charging&&d.charging.mode?String(d.charging.mode):'No active session', 'ok']
+  ];
+  $('systemsCap').textContent = (v12Bad||tyreBad||bcBad) ? 'Attention · see below' : '5 monitored signals reported';
+  $('systemsOverall').textContent = (v12Bad||tyreBad||bcBad) ? 'Check details' : 'No faults reported';
+  $('systemsOverall').className = 'tag ' + ((v12Bad||tyreBad||bcBad)?'warn':'good');
+  $('systemsBody').innerHTML = systems.map(([n,state,desc,raw])=>
+    `<div class="sys-row"><div><div class="name">${esc(n)}</div><div class="desc">${esc(desc||'')}</div></div>${sysPill(raw==null?state:raw)}</div>`
+  ).join('');
+
+  // Consumption
+  const dayEffs = ((MONTH&&MONTH.days)||[]).filter(x=>+x.km>0 && +x.kwh>0 && x.eff!=null);
+  const wEff = dayEffs.length ? (dayEffs.reduce((a,x)=>a+(+x.eff)*(+x.kwh),0)/dayEffs.reduce((a,x)=>a+(+x.kwh),0)) : null;
+  $('consumptionGrid').innerHTML = [
+    diagStatusItem('Recent consumption (car)', d.energy&&d.energy.consumption!=null?fmt(d.energy.consumption,1)+' <span style="font-size:13px;color:var(--muted)">kWh/100km</span>':'—','Live car reading'),
+    diagStatusItem('Rated (WLTP)', d.wltp_kwh_100!=null?fmt(d.wltp_kwh_100,1)+' <span style="font-size:13px;color:var(--muted)">kWh/100km</span>':'—','Official EV figure'),
+    diagStatusItem('Fuel consumption', d.fuel&&d.fuel.l_100!=null?fmt(d.fuel.l_100,1)+' <span style="font-size:13px;color:var(--muted)">L/100km</span>':'—','Car-reported combined'),
+    diagStatusItem('Real-world EV (month)', wEff!=null?fmt(wEff,1)+' <span style="font-size:13px;color:var(--muted)">kWh/100km</span>':'—','Weighted from logged days'),
+    diagStatusItem('Battery state of charge', d.battery!=null?fmt(d.battery,0)+' <span style="font-size:13px;color:var(--muted)">%</span>':'—', d.range_km!=null?fmt(d.range_km,0)+' km EV range':''),
+    diagStatusItem('Fuel tank', d.fuel&&d.fuel.pct!=null?fmt(d.fuel.pct,0)+' <span style="font-size:13px;color:var(--muted)">%</span>':'—', d.fuel&&d.fuel.range_km!=null?fmt(d.fuel.range_km,0)+' km fuel range':'')
+  ].join('');
+
+  // Access details
+  const rows = [
+    ['Last reading', d.updated?d.updated+(d.age_min!=null?` · ${fmt(d.age_min,1)} min ago`:''):'—'],
+    ['Door locks', d.unlocked==null?'—':(d.unlocked?'1 unlocked':'All locked')],
+    ['Tyre pressure reading', d.tpms_updated?`${d.tpms_updated}${d.tpms_age_min!=null?` · ${fmt(d.tpms_age_min,1)} min ago`:''}`:'—'],
+    ['12V battery (7-day)', d.volt12_min7d!=null?`Min ${fmt(d.volt12_min7d,2)} V · resting min ${fmt(d.volt12_rest7d??d.volt12_min7d,2)} V`:'—'],
+    ['Balance charge', bc.last_full_dt?`Last full ${bc.last_full_dt} · next due ${bc.next_due_dt||'—'}`:'—'],
+    ['Timezone', Intl.DateTimeFormat().resolvedOptions().timeZone]
+  ];
+  $('accessBody').innerHTML = rows.map(([k,v])=>`<div class="row"><div><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div></div>`).join('');
+}
+
+document.querySelectorAll('#tyreUnitBtns button').forEach(b=>b.addEventListener('click',()=>{ tyreDisp=b.dataset.unit; renderDiagnostics(DATA); }));
+$('diagView3d').addEventListener('click',()=>{ $('diagView3d').classList.add('active'); $('diagViewTop').classList.remove('active'); $('diag3dWrap').style.display='grid'; $('diagTopWrap').style.display='none'; });
+$('diagViewTop').addEventListener('click',()=>{ $('diagViewTop').classList.add('active'); $('diagView3d').classList.remove('active'); $('diag3dWrap').style.display='none'; $('diagTopWrap').style.display='grid'; });
+
+// -------- Analytics --------
+const ANALYTICS = {month:null, prev:null, metric:'km', day:null};
+function monthKeyNow(){ const n=new Date(); return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0'); }
+function shiftMonthKey(key,delta){ const [y,m]=key.split('-').map(Number); const dt=new Date(y,m-1+delta,1); return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0'); }
+function monthAbbr(key){ const m=+key.split('-')[1]; return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1]; }
+function monthDays(key){
+  const [y,m]=key.split('-').map(Number); return new Date(y,m,0).getDate();
+}
+function monthSessions(key){
+  return ((DATA&&DATA.charging&&DATA.charging.history)||[]).filter(s=>{
+    const dt=String(s.dt||'');
+    const parts=dt.split(' ');
+    return parts.length>=2 && parts[1]===monthAbbr(key);
+  });
+}
+function monthFuelEntries(key){
+  return FUEL_ENTRIES.get().filter(x=>String(x.date||'').startsWith(key));
+}
+function statsForMonth(m){
+  const days=(m&&m.days)||[];
+  const km=days.reduce((a,x)=>a+(+x.km||0),0);
+  const kwh=days.reduce((a,x)=>a+(+x.kwh||0),0);
+  const evKm=days.reduce((a,x)=>a+(+x.ev_km||0),0);
+  const fuelKm=days.reduce((a,x)=>a+(+x.fuel_km||0),0);
+  const fuelL=days.reduce((a,x)=>a+(+x.fuel_l||0),0);
+  const trips=(m&&m.totals&&m.totals.trips)!=null?m.totals.trips:days.reduce((a,x)=>a+((x.trips||[]).length),0);
+  const cost=fuelL*fuelAvgPerL();
+  return {km,kwh,evKm,fuelKm,fuelL,trips,cost,
+    costPerKm:km>0?cost/km:null,
+    evShare:(evKm+fuelKm)>0?evKm/(evKm+fuelKm)*100:null,
+    elecEff:evKm>0&&kwh>0?kwh/evKm*100:null,
+    fuelEff:fuelL>0&&fuelKm>0?fuelKm/fuelL:null,
+    l100:fuelL>0&&fuelKm>0?fuelL/fuelKm*100:null,
+    saving:km>0?Math.max(0,km*(petrolRpkm()-(cost/km))):null};
+}
+function metricValue(stat,metric){ return metric==='cost'?stat.cost:(stat[metric]||0); }
+function metricLabel(metric){ return {km:'km',kwh:'kWh',fuel_l:'L',cost:'Rs'}[metric]||''; }
+function metricTitle(metric){ return {km:'Distance',kwh:'EV energy',fuel_l:'Fuel used',cost:'Estimated cost'}[metric]||metric; }
+
+async function loadAnalyticsMonth(key){
+  ANALYTICS.month=key; MONTH_KEY=key; ANALYTICS.day=null;
+  const prev=shiftMonthKey(key,-1); ANALYTICS.prevMonth=prev;
+  const [cur,old]=await Promise.all([
+    fetch('api/history?month='+encodeURIComponent(key),{cache:'no-store'}).then(r=>r.ok?r.json():{month:key,days:[],totals:{}}).catch(()=>({month:key,days:[],totals:{}})),
+    fetch('api/history?month='+encodeURIComponent(prev),{cache:'no-store'}).then(r=>r.ok?r.json():{month:prev,days:[],totals:{}}).catch(()=>({month:prev,days:[],totals:{}}))
+  ]);
+  MONTH=cur; ANALYTICS.prev=old;
+  renderMonth();
+  renderAnalytics();
+}
+$('anMonthPrev').addEventListener('click',()=>loadAnalyticsMonth(shiftMonthKey(ANALYTICS.month||monthKeyNow(),-1)));
+$('anMonthNext').addEventListener('click',()=>loadAnalyticsMonth(shiftMonthKey(ANALYTICS.month||monthKeyNow(),1)));
+$('anMonthThis').addEventListener('click',()=>loadAnalyticsMonth(monthKeyNow()));
+$('anCmpMetric').addEventListener('change',()=>{ ANALYTICS.metric=$('anCmpMetric').value; renderAnalytics(); });
+
+function renderAnalytics(){
+  const m=ANALYTICS.month||MONTH_KEY||monthKeyNow();
+  $('anMonthTitle').textContent=m;
+  const cur=statsForMonth(MONTH&&MONTH.month===m?MONTH:{month:m,days:[],totals:{}});
+  const old=statsForMonth(ANALYTICS.prev);
+  $('anSummaryMeta').textContent = `${monthAbbr(m)} ${m.split('-')[0]} · trip energy and fuel used on the road`;
+  $('anTripsTag').textContent = cur.trips?`${cur.trips} trips`:'—';
+
+  const item=(k,v,s)=>`<div class="status-item"><div class="k">${esc(k)}</div><div class="v">${v}</div>${s?`<div class="s">${s}</div>`:''}</div>`;
+  $('anSummaryGrid').innerHTML = [
+    item('Distance',fmt(cur.km,0)+' <span style="font-size:13px;color:var(--muted)">km</span>',cur.evShare!=null?`EV share ${fmt(cur.evShare,1)}%`:'—'),
+    item('Electricity',fmt(cur.kwh,1)+' <span style="font-size:13px;color:var(--muted)">kWh</span>',cur.elecEff!=null?`Electric efficiency ${fmt(cur.elecEff,1)} kWh/100 km (EV km)`:'From battery SoC drop'),
+    item('Petrol',fmt(cur.fuelL,2)+' <span style="font-size:13px;color:var(--muted)">L</span>',cur.fuelEff!=null?`Petrol efficiency ${fmt(cur.l100,1)} L/100 km · ${fmt(cur.fuelEff,1)} km/L (est.)`:'Estimated from fuel range'),
+    item('Trip cost',money(cur.cost),`${money2(cur.costPerKm)} /km (fuel used + solar EV)`),
+    item('Estimated savings',money(cur.saving),'vs petrol-only reference'),
+    item('EV vs fuel distance',`${fmt(cur.evKm,0)} / ${fmt(cur.fuelKm,0)} <span style="font-size:13px;color:var(--muted)">km</span>`,'Battery range drop / fuel range drop (est.)')
+  ].join('');
+  $('anSummaryNote').textContent = `Petrol reference: ${money(FUEL_CFG.get().price||385)}/L @ ${fmt(FUEL_CFG.get().kml||10,1)} km/L. Home EV energy is solar (Rs 0/kWh); fuel cost uses your logged fill prices. Fuel split is an estimate — CarLinko has no fuel-flow meter.`;
+
+  // Compare periods
+  const metric=ANALYTICS.metric||'km', lbl=metricLabel(metric);
+  const cv=metricValue(cur,metric), pv=metricValue(old,metric);
+  const diff = pv>0 ? ((cv-pv)/pv*100) : null;
+  const fmtM = v => metric==='cost'?money(v):fmt(v,metric==='fuel_l'?2:(metric==='kwh'?1:0))+' '+lbl;
+  $('anCmpTotals').innerHTML = [
+    item('Selected period · '+m,fmtM(cv),diff!=null?`${diff>=0?'+':''}${fmt(diff,1)}% vs previous`:'No previous data'),
+    item('Previous period · '+(ANALYTICS.prevMonth||''),fmtM(pv),'For comparison')
+  ].join('');
+  const days=monthDays(m), pdays=monthDays(ANALYTICS.prevMonth||m);
+  const cm=(MONTH&&MONTH.month===m?MONTH.days:[]), pm=(ANALYTICS.prev&&ANALYTICS.prev.days)||[];
+  const cmap={}, pmap={}; cm.forEach(x=>cmap[+x.d]=x); pm.forEach(x=>pmap[+x.d]=x);
+  const valOf = (x)=> x ? (metric==='cost'?(+x.fuel_l||0)*fuelAvgPerL():(+x[metric]||0)) : 0;
+  const arrC=Array.from({length:days},(_,i)=>valOf(cmap[i+1]));
+  const arrP=Array.from({length:pdays},(_,i)=>valOf(pmap[i+1]));
+  const mx=Math.max(1,...arrC,...arrP);
+  $('anCmpChart').innerHTML = Array.from({length:Math.max(days,pdays)},(_,i)=>{
+    const a=arrC[i]||0,b=arrP[i]||0;
+    return `<div class="daybar" style="cursor:default"><div class="t">${a?fmt(a,0):''}</div>
+      <div style="display:flex;align-items:flex-end;gap:2px;height:170px;width:100%;justify-content:center">
+        <div class="b" style="background:linear-gradient(180deg,#7ee2a3,#3b9a67);height:${Math.max(2,Math.round(a/mx*165))}px;max-width:12px"></div>
+        <div class="b" style="background:linear-gradient(180deg,#6ba6d6,#3f7099);height:${Math.max(2,Math.round(b/mx*165))}px;max-width:12px"></div>
+      </div><div class="l">${i+1}</div></div>`;
+  }).join('');
+
+  // Energy purchased
+  const sess=monthSessions(m);
+  const home=sess.filter(s=>sessType(s)!=='DC'), dc=sess.filter(s=>sessType(s)==='DC');
+  const sumKwh=a=>a.reduce((t,s)=>t+sessKwh(s),0), sumCost=a=>Math.round(a.reduce((t,s)=>t+sessCost(s),0));
+  const gKwh=sumKwh(sess), gCost=sumCost(sess);
+  const fe=monthFuelEntries(m);
+  const fL=fe.reduce((t,x)=>t+(+x.litres||0),0), fCost=Math.round(fe.reduce((t,x)=>t+(+x.litres||0)*(+x.price||0),0));
+  $('anEnergyGrid').innerHTML = [
+    diagStatusItem('Grid energy (billed)',fmt(gKwh,1)+' <span style="font-size:13px;color:var(--muted)">kWh</span>',`${sess.length} charging session${sess.length===1?'':'s'}`),
+    diagStatusItem('Estimated charging cost',money(gCost),'Using your entered session rates'),
+    diagStatusItem('Petrol purchased',fmt(fL,1)+' <span style="font-size:13px;color:var(--muted)">L</span>',`${fe.length} fill entries`),
+    diagStatusItem('Estimated petrol cost',money(fCost),'From dated fill log')
+  ].join('');
+  $('anChargeLocBody').innerHTML = [
+    ['Home / AC',home],['DC / paid',dc]
+  ].map(([label,arr])=>`<tr><td>${label}</td><td class="right mono">${fmt(sumKwh(arr),1)} kWh</td><td class="right mono">${money(sumCost(arr))}</td></tr>`).join('')
+  + `<tr><td><b>Total</b></td><td class="right mono"><b>${fmt(gKwh,1)} kWh</b></td><td class="right mono"><b>${money(gCost)}</b></td></tr>`;
+
+  // Distance by day
+  const maxKm=Math.max(1,...cm.map(x=>+x.km||0));
+  $('anDayChart').innerHTML = Array.from({length:days},(_,i)=>{
+    const d=i+1, x=cmap[d], km=+(x&&x.km)||0;
+    return `<button class="daybar ${ANALYTICS.day===d?'sel':''}" data-day="${d}">
+      <div class="t">${km?fmt(km,0):''}</div>
+      <div class="b ${km?'':'zero'}" style="height:${Math.max(3,Math.round(km/maxKm*165))}px"></div>
+      <div class="l">${d}</div></button>`;
+  }).join('');
+  $('anDayChart').querySelectorAll('[data-day]').forEach(b=>b.addEventListener('click',()=>{
+    ANALYTICS.day=+b.dataset.day; renderAnalytics();
+  }));
+  if(ANALYTICS.day){
+    const x=cmap[ANALYTICS.day];
+    const el=$('anDayDetail'); el.style.display='block';
+    if(!x || (!(+x.km) && !(+x.kwh) && !(+x.fuel_l))){
+      el.innerHTML=`<b>${m}-${String(ANALYTICS.day).padStart(2,'0')}</b><div class="muted" style="margin-top:6px">No driving recorded on this day.</div>`;
+    } else {
+      const trips=x.trips||[];
+      const fc=(+x.fuel_l||0)*fuelAvgPerL();
+      el.innerHTML=`<div style="font-weight:700;font-size:15px">${m}-${String(ANALYTICS.day).padStart(2,'0')} · ${fmt(x.km||0,0)} km</div>
+        <div class="muted" style="margin-top:4px">Battery energy (SoC drop) ${fmt(x.kwh||0,2)} kWh · fuel used (est.) ${fmt(x.fuel_l||0,2)} L (${money(fc)}) · EV ${fmt(x.ev_km||0,0)} km / fuel ${fmt(x.fuel_km||0,0)} km</div>
+        ${trips.length?`<div style="margin-top:10px"><b>${trips.length} trip${trips.length===1?'':'s'}</b>`+trips.map(t=>`<div class="muted" style="padding:3px 0">${esc(t.from||'')}${t.to?' → '+esc(t.to):''} · ${fmt(t.km,0)} km · ${fmt(t.min,0)} min</div>`).join('')+`</div>`:''}`;
+    }
+  } else { $('anDayDetail').style.display='none'; }
+  renderDiagnostics(DATA);
+}
+
 async function loadAll(){
   try{
     const r = await fetch('api/summary', {cache:'no-store'});
@@ -927,11 +1423,9 @@ async function loadAll(){
     setStatus(DATA);
     renderOverview(DATA);
     // load month for current month on first load
-    if(!MONTH_KEY){
-      const now = new Date();
-      MONTH_KEY = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
-    }
-    loadMonth(MONTH_KEY);
+    if(!MONTH_KEY) MONTH_KEY = monthKeyNow();
+    if(!ANALYTICS.month) ANALYTICS.month = MONTH_KEY;
+    loadAnalyticsMonth(ANALYTICS.month);
     loadLocation(false);
   }catch(e){
     $('statusText').textContent = 'Could not load data';
