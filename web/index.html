@@ -1100,8 +1100,12 @@ function bCalDay(x,month){ const [y,m]=month.split('-').map(Number);
   if(cost==null && ci.count>0) cost = ci.cost;
   if(cost==null && x.km && rpk!=null && isFinite(rpk)) cost = Math.round(x.km*rpk);
   const rows=[[tn('Distance','Jarak'), fmt(x.km)+' km']];
-  if(x.km) rows.push([measured?tn('EV energy used','Energi EV dipakai'):tn('EV energy (est.)','Energi EV (estimasi)'), (measured?evKwh:evKwh.toFixed(1))+' kWh'+(evRange? ' · '+evRange+' km EV range':'')]);
-  if(fuelL>0 || fuelRange>0) rows.push([tn('Fuel used (est.)','Bensin terpakai (estimasi)'), (fuelL>0? fuelL.toFixed(2)+' L':'—')+(fuelRange? ' · '+fuelRange+' km fuel range':'')+(fuelCost? ' · '+curSym()+' '+Math.round(fuelCost).toLocaleString():'')]);
+  if(x.km) rows.push([measured?tn('Battery energy (SoC drop)','Energi baterai (turun SoC)'):tn('Battery energy (est.)','Energi baterai (estimasi)'), (measured?evKwh:evKwh.toFixed(1))+' kWh'+(evRange? ' · '+evRange+' km EV range used':'')]);
+  if(fuelL>0 || fuelRange>0) {
+    const feDay = (fuelL>0 && (fuelRange>0||x.km>0)) ? ((fuelRange>0?fuelRange:x.km)/fuelL) : null;
+    rows.push([tn('Fuel used (est.)','Bensin terpakai (estimasi)'), (fuelL>0? fuelL.toFixed(2)+' L':'—')+(fuelRange? ' · '+fuelRange+' km on fuel':'')+(feDay? ' · '+feDay.toFixed(1)+' km/L':'')+(fuelCost? ' · '+curSym()+' '+Math.round(fuelCost).toLocaleString():'')]);
+  }
+  if(fuelRange>0 && evRange===0) rows.push([tn('Drive mode','Mode berkendara'), tn('Mostly fuel/HEV (battery held)','Sebagian besar bensin/HEV (baterai ditahan)')]);
   if(measured) rows.push([tn('EV efficiency','Efisiensi EV'), x.eff+' kWh/100km']);
   if(cost!=null) rows.push([tn('Cost (est.)','Biaya (estimasi)'), rp(cost)+( (fuelL>0||evKwh>0)? ' ('+(evKwh>0?curSym()+' '+Math.round(evCost).toLocaleString()+' EV':'')+((evKwh>0&&fuelL>0)?' + ':'')+(fuelL>0?curSym()+' '+Math.round(fuelCost).toLocaleString()+' fuel':'')+')':'' )]);
   if(x.chg_kwh) rows.push([tn('Charged','Diisi'), ci.kwh+' kWh billed × '+curSym()+' '+(+ci.rate.toFixed(2))+'/kWh = '+money(ci.cost)]);
@@ -1708,13 +1712,17 @@ function bDay(i){ const d=DATA, h=(d.history||[])[i]; if(!h) return null;
   const fuelCost = fuelL * fuelAvgPerL();
   const cost = (evCost + fuelCost) > 0 ? Math.round(evCost + fuelCost) : ((h.km&&calcRpkm()!=null&&isFinite(calcRpkm()))? Math.round(h.km*calcRpkm()) : null);
   const rows=[[tn('Distance','Jarak'), fmt(h.km)+' km']];
-  if(h.km){ rows.push([measured?tn('EV energy used','Energi EV dipakai'):tn('EV energy (est.)','Energi EV (estimasi)'), evKwh+' kWh'+(evRange? ' · '+evRange+' km':'' )]); }
-  if(fuelL>0 || fuelRange>0){ rows.push([tn('Fuel used (est.)','Bensin terpakai (estimasi)'), (fuelL>0? fuelL.toFixed(2)+' L':'—')+(fuelRange? ' · '+fuelRange+' km':'' )+(fuelCost? ' · '+curSym()+' '+Math.round(fuelCost).toLocaleString():'')]); }
-  if(measured) rows.push([tn('EV efficiency','Efisiensi EV'), h.eff+' kWh/100km']);
+  if(h.km){ rows.push([measured?tn('Battery energy (SoC drop)','Energi baterai (turun SoC)'):tn('Battery energy (est.)','Energi baterai (estimasi)'), evKwh+' kWh'+(evRange? ' · '+evRange+' km EV range':'')]); }
+  if(fuelL>0 || fuelRange>0){
+    const feDay = (fuelL>0 && (fuelRange>0||h.km>0)) ? ((fuelRange>0?fuelRange:h.km)/fuelL) : null;
+    rows.push([tn('Fuel used (est.)','Bensin terpakai (estimasi)'), (fuelL>0? fuelL.toFixed(2)+' L':'—')+(fuelRange? ' · '+fuelRange+' km on fuel':'')+(feDay? ' · '+feDay.toFixed(1)+' km/L':'')+(fuelCost? ' · '+curSym()+' '+Math.round(fuelCost).toLocaleString():'')]);
+  }
+  if(fuelRange>0 && evRange===0) rows.push([tn('Drive mode','Mode berkendara'), tn('Mostly fuel/HEV (battery held by engine)','Sebagian besar bensin/HEV (baterai ditahan mesin)')]);
+  if(measured) rows.push([tn('Battery efficiency','Efisiensi baterai'), h.eff+' kWh/100km']);
   if(cost!=null) rows.push([tn('Cost (est.)','Biaya (estimasi)'), rp(cost)]);
   return {title:h.day+' · '+tn('driving','berkendara'), lead: h.km? tn('A breakdown of that day.','Rincian hari itu.'):tn('No distance logged that day.','Tak ada jarak tercatat hari itu.'),
     rows,
-    note: h.km? tn(`EV from SoC drop; fuel from the car's fuel-range drop (engine use). Cost uses your home kWh rate and average fuel price.`,`EV dari penurunan SoC; bensin dari penurunan jangkauan bensin mobil. Biaya memakai tarif kWh rumah dan harga bensin rata-rata.`)
+    note: h.km? tn(`Battery energy is measured from battery % (SoC) drop. On HEV/Smart trips the engine can keep battery % steady while using fuel, so battery energy may look low even for long fuel-driven km — check "Fuel used" and km/L for those trips. Fuel is estimated from the car's fuel-range drop.`,`Energi baterai diukur dari penurunan % baterai (SoC). Pada mode HEV/Smart mesin bisa menjaga % baterai sambil memakai bensin, jadi energi baterai bisa terlihat kecil meski jarak jauh — lihat "Bensin terpakai" dan km/L.`)
               : tn(`Either you didn't drive, or the car was offline (basement / poor signal).`,`Kamu tidak berkendara, atau mobil offline (basement / sinyal buruk).`)};
 }
 function bLife(){ const L=DATA.lifetime||{}, I=DATA.insights||{}, sv=calcSaved(L.km), fc=fuelCfg();
