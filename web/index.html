@@ -96,7 +96,6 @@ a{color:inherit;text-decoration:none}
 .mileage-item.ev .v{color:var(--accent)}
 .mileage-item.hev{border-color:rgba(242,195,92,.22)}
 .mileage-item.hev .v{color:var(--warn)}
-.odo-inline{margin-top:8px;padding:7px 9px;font-size:12px;border-radius:8px}
 @media (max-width:700px){.mileage-split{grid-template-columns:1fr}}
 .battery-meta{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .meta-box{padding:12px 0;border-top:1px solid var(--line)}
@@ -301,8 +300,8 @@ table.compact th:first-child,table.compact td:first-child{white-space:normal}
             </div>
             <div class="mileage-split">
               <div class="mileage-item"><div class="k">Total odometer (live)</div><div class="v"><span id="ovOdoSplit">—</span><span class="u">km</span></div><div class="small" style="margin-top:6px">From CarLinko</div></div>
-              <div class="mileage-item ev"><div class="k" id="ovEvLabel">EV odometer (est.)</div><div class="v"><span id="ovEvMileage">—</span><span class="u">km</span></div><input class="input odo-inline" id="ovEvOdoInput" type="number" min="0" step="1" placeholder="Enter EV km from car"></div>
-              <div class="mileage-item hev"><div class="k" id="ovFuelLabel">HEV / Fuel odometer (est.)</div><div class="v"><span id="ovHevMileage">—</span><span class="u">km</span></div><input class="input odo-inline" id="ovHevOdoInput" type="number" min="0" step="1" placeholder="Enter HEV km from car"></div>
+              <div class="mileage-item ev"><div class="k" id="ovEvLabel">EV odometer (est.)</div><div class="v"><span id="ovEvMileage">—</span><span class="u">km</span></div></div>
+              <div class="mileage-item hev"><div class="k" id="ovFuelLabel">HEV / Fuel odometer (est.)</div><div class="v"><span id="ovHevMileage">—</span><span class="u">km</span></div></div>
             </div>
             <div class="muted" style="font-size:11px;margin-top:8px" id="ovSplitNote">EV / HEV split estimated from battery &amp; fuel range drops since tracking began.</div>
           </div>
@@ -916,9 +915,6 @@ function initOdoSettings(){
     saveOdoReadings($('odoEvInput').value.trim(), $('odoFuelInput').value.trim());
     $('odoSaveMsg').textContent='Saved — shown on Overview.';
   });
-  ['ovEvOdoInput','ovHevOdoInput'].forEach(id=>{
-    $(id).addEventListener('change',()=>saveOdoReadings($('ovEvOdoInput').value.trim(), $('ovHevOdoInput').value.trim()));
-  });
 }
 function renderMileageSplit(d){
   if(!d) return;
@@ -933,24 +929,22 @@ function renderMileageSplit(d){
   $('ovFuelLabel').textContent = p ? (p.exact?'HEV / Fuel odometer (from car)':'HEV / Fuel odometer (car + logged HEV km)') : 'HEV / Fuel odometer (est.)';
   const evVal = p ? String(p.ev) : '';
   const fuelVal = p ? String(p.fuel) : '';
-  if(document.activeElement!==$('ovEvOdoInput')) $('ovEvOdoInput').value = evVal;
-  if(document.activeElement!==$('ovHevOdoInput')) $('ovHevOdoInput').value = fuelVal;
   if(document.activeElement!==$('odoEvInput')) $('odoEvInput').value = evVal;
   if(document.activeElement!==$('odoFuelInput')) $('odoFuelInput').value = fuelVal;
   $('ovSplitNote').textContent = p
     ? (p.exact
-      ? `EV and HEV readings are from your car, entered at ${fmt(p.anchor,0)} km total. Your logged EV and HEV km are added automatically as you drive.`
+      ? `EV and HEV readings are from your car, entered at ${fmt(p.anchor,0)} km total. Your logged EV and HEV km are added automatically as you drive. To change the exact readings, use Settings → Odometer.`
       : p.fromTrips
-        ? `Car's readings at ${fmt(p.anchor,0)} km + ${fmt(p.delta,0)} km tracked since, split into EV and HEV from the car's own range drops (scaled to the live total). Enter your car's exact numbers anytime to re-anchor.`
-        : `Anchored to your car's readings at ${fmt(p.anchor,0)} km; ${fmt(p.delta,0)} km since is split using recent EV/HEV driving (~${fmt(p.share,0)}% EV), so EV + HEV always equals the live total. Enter your car's exact numbers again anytime to re-anchor.`)
+        ? `Car's readings at ${fmt(p.anchor,0)} km + ${fmt(p.delta,0)} km tracked since, split into EV and HEV from the car's own range drops (scaled to the live total). Enter your car's exact numbers in Settings → Odometer to re-anchor.`
+        : `Anchored to your car's readings at ${fmt(p.anchor,0)} km; ${fmt(p.delta,0)} km since is split using recent EV/HEV driving (~${fmt(p.share,0)}% EV), so EV + HEV always equals the live total. Enter your car's exact numbers in Settings → Odometer to re-anchor.`)
     : (s.ev!=null
-      ? `EV / HEV split estimated from ${fmt(trackedKm||s.total,0)} km tracked${d.lifetime?.since?' since '+d.lifetime.since:''}. Type your car's exact EV and HEV odometer in the boxes above.`
-      : 'Type your car’s EV and HEV odometer readings in the boxes above.');
+      ? `EV / HEV split estimated from ${fmt(trackedKm||s.total,0)} km tracked${d.lifetime?.since?' since '+d.lifetime.since:''}. Enter your car's exact EV and HEV odometer in Settings → Odometer.`
+      : 'Enter your car’s EV and HEV odometer readings in Settings → Odometer.');
   $('vehSplitOdo').textContent = p
     ? `EV ${fmt(p.ev,0)} · HEV ${fmt(p.fuel,0)}${p.exact?'':' (auto-added km)'}`
     : ((s.ev!=null)
       ? `EV ${fmt(s.ev,0)} (est.) · HEV ${fmt(s.hev,0)} (est.)`
-      : 'EV / HEV odometer: enter above');
+      : 'EV / HEV odometer: set in Settings');
   if($('odoTotalDisplay')) $('odoTotalDisplay').value = d.odometer!=null?fmt(d.odometer,0):'—';
 }
 async function refreshMileageSplit(){
