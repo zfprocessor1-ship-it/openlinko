@@ -689,16 +689,39 @@ $('logoutBtn').addEventListener('click', async()=>{
   location.href='login.html';
 });
 
+// Mirror user-entered data to a cookie as well as localStorage, so a logout,
+// localStorage.clear(), or temporary storage wipe cannot delete fuel fills,
+// charging rates, or odometer anchors again.
+const MIRROR_KEYS=['fuelEntries','sessRates','sessTypes','odoManual','fuel','fuelTankL','maintTotal'];
+function saveMirror(){
+  try{
+    const o={};
+    MIRROR_KEYS.forEach(k=>{ const v=localStorage.getItem(k); if(v!=null) o[k]=v; });
+    document.cookie='j7local='+encodeURIComponent(JSON.stringify(o))+'; path=/; max-age=31536000; SameSite=Lax';
+  }catch(e){}
+}
+function restoreMirror(){
+  try{
+    const m=document.cookie.match(/(?:^|;\s*)j7local=([^;]+)/);
+    if(!m) return;
+    const o=JSON.parse(decodeURIComponent(m[1]));
+    MIRROR_KEYS.forEach(k=>{
+      if(localStorage.getItem(k)==null && o[k]!=null) localStorage.setItem(k,o[k]);
+    });
+  }catch(e){}
+}
+restoreMirror();
+
 function getJSON(key, def){ try{ const v=JSON.parse(localStorage.getItem(key)||'null'); return v ?? def; }catch(e){ return def; } }
-function setJSON(key,val){ try{ localStorage.setItem(key, JSON.stringify(val)); }catch(e){} }
+function setJSON(key,val){ try{ localStorage.setItem(key, JSON.stringify(val)); if(MIRROR_KEYS.includes(key)) saveMirror(); }catch(e){} }
 
 const FUEL_ENTRIES = {
   get(){ const a=getJSON('fuelEntries',[]); return Array.isArray(a)?a:[]; },
   save(a){ setJSON('fuelEntries',a); }
 };
 const FUEL_CFG = { get(){ return getJSON('fuel',{fuel:'Octane Euro 5 (Lahore)', price:385, kml:10}); }, set(v){ setJSON('fuel',v); } };
-const FUEL_TANK = { get(){ const v=+(localStorage.getItem('fuelTankL')||60); return v>0?v:60; }, set(v){ localStorage.setItem('fuelTankL', String((+v)||60)); } };
-const MAINT_COST = { get(){ return +(localStorage.getItem('maintTotal')||0)||0; }, set(v){ localStorage.setItem('maintTotal', String((+v)||0)); } };
+const FUEL_TANK = { get(){ const v=+(localStorage.getItem('fuelTankL')||60); return v>0?v:60; }, set(v){ localStorage.setItem('fuelTankL', String((+v)||60)); saveMirror(); } };
+const MAINT_COST = { get(){ return +(localStorage.getItem('maintTotal')||0)||0; }, set(v){ localStorage.setItem('maintTotal', String((+v)||0)); saveMirror(); } };
 const SESS_RATES = { get(){ return getJSON('sessRates',{}); }, save(v){ setJSON('sessRates',v); }, set(v){ this.save(v); } };
 const SESS_TYPES = { get(){ return getJSON('sessTypes',{}); }, save(v){ setJSON('sessTypes',v); }, set(v){ this.save(v); } };
 
