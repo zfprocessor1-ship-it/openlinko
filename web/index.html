@@ -335,7 +335,7 @@ table.compact th:first-child,table.compact td:first-child{white-space:normal}
         </div>
 
         <div class="card section-gap">
-          <div class="card-h"><div><h3>Monthly usage</h3><div class="meta">Tap a day to see EV/fuel split and cost</div></div>
+          <div class="card-h"><div><h3>Monthly usage</h3><div class="meta">Newest day first · tap a day for EV/fuel split and cost</div></div>
             <div style="display:flex;gap:8px;align-items:center"><button class="btn" id="calPrev">‹</button><div class="muted mono" id="calTitle" style="min-width:120px;text-align:center">—</div><button class="btn" id="calNext">›</button></div>
           </div>
           <div class="card-b">
@@ -1210,6 +1210,10 @@ function dayCost(x){
   const c = evCost + fuelCost;
   return c>0 ? c : null;
 }
+function monthDrivenDays(m){
+  return ((m&&m.days)||[]).filter(x=> (+x.km||0)>0 || (+x.kwh||0)>0 || (+x.fuel_l||0)>0 || (+x.chg_kwh||0)>0)
+    .slice().sort((a,b)=>(+b.d||0)-(+a.d||0));   // newest day first
+}
 function renderMonth(){
   const m = MONTH || {month:MONTH_KEY, days:[], totals:{}};
   $('calTitle').textContent = m.month || MONTH_KEY || '—';
@@ -1218,7 +1222,7 @@ function renderMonth(){
   const chargeCost=daysAll.reduce((a,x)=>a+dayChargeInfo(x,m.month).cost,0);
   $('calTotals').textContent = `${fmt(t.km||0,0)} km · ${fmt(t.kwh||0,1)} kWh EV · fuel ${fmt(daysAll.reduce((a,x)=>a+(+x.fuel_l||0),0),2)} L (est.)` + (chargeCost>0 ? ` · Charged ${money(chargeCost)}` : '');
   const body=$('monthBody');
-  const days=(m.days||[]).filter(x=> (+x.km||0)>0 || (+x.kwh||0)>0 || (+x.fuel_l||0)>0 || (+x.chg_kwh||0)>0);
+  const days=monthDrivenDays(m);
   if(!days.length){ body.innerHTML='<tr><td colspan="6" class="muted">No data for this month.</td></tr>'; return; }
   body.innerHTML = days.map((x,idx)=>{
     const day = String(x.d||'').padStart(2,'0');
@@ -1238,7 +1242,7 @@ function renderMonth(){
   }).join('');
 }
 window.showDayDetail = function(idx){
-  const m=MONTH||{}; const days=(m.days||[]).filter(x=> (+x.km||0)>0 || (+x.kwh||0)>0 || (+x.fuel_l||0)>0 || (+x.chg_kwh||0)>0);
+  const m=MONTH||{}; const days=monthDrivenDays(m);
   const x=days[idx]; if(!x) return;
   const day = String(x.d||'').padStart(2,'0');
   const date = (m.month||'') + '-' + day;
