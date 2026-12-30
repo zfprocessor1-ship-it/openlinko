@@ -94,6 +94,7 @@ a{color:inherit;text-decoration:none}
 .mileage-item.ev .v{color:var(--accent)}
 .mileage-item.hev{border-color:rgba(242,195,92,.22)}
 .mileage-item.hev .v{color:var(--warn)}
+.odo-inline{margin-top:8px;padding:7px 9px;font-size:12px;border-radius:8px}
 @media (max-width:700px){.mileage-split{grid-template-columns:1fr}}
 .battery-meta{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .meta-box{padding:12px 0;border-top:1px solid var(--line)}
@@ -298,9 +299,9 @@ table.compact th:first-child,table.compact td:first-child{white-space:normal}
               <div class="meta-box"><div class="k">Odometer</div><div class="v"><span id="ovOdo">—</span><span class="u">km</span></div></div>
             </div>
             <div class="mileage-split">
-              <div class="mileage-item"><div class="k">Total odometer</div><div class="v"><span id="ovOdoSplit">—</span><span class="u">km</span></div></div>
-              <div class="mileage-item ev"><div class="k" id="ovEvLabel">EV odometer (est.)</div><div class="v"><span id="ovEvMileage">—</span><span class="u">km</span></div></div>
-              <div class="mileage-item hev"><div class="k" id="ovFuelLabel">Fuel odometer (est.)</div><div class="v"><span id="ovHevMileage">—</span><span class="u">km</span></div></div>
+              <div class="mileage-item"><div class="k">Total odometer (live)</div><div class="v"><span id="ovOdoSplit">—</span><span class="u">km</span></div><div class="small" style="margin-top:6px">From CarLinko</div></div>
+              <div class="mileage-item ev"><div class="k" id="ovEvLabel">EV odometer (est.)</div><div class="v"><span id="ovEvMileage">—</span><span class="u">km</span></div><input class="input odo-inline" id="ovEvOdoInput" type="number" min="0" step="1" placeholder="Enter EV km from car"></div>
+              <div class="mileage-item hev"><div class="k" id="ovFuelLabel">HEV / Fuel odometer (est.)</div><div class="v"><span id="ovHevMileage">—</span><span class="u">km</span></div><input class="input odo-inline" id="ovHevOdoInput" type="number" min="0" step="1" placeholder="Enter HEV km from car"></div>
             </div>
             <div class="muted" style="font-size:11px;margin-top:8px" id="ovSplitNote">EV / HEV split estimated from battery &amp; fuel range drops since tracking began.</div>
           </div>
@@ -482,13 +483,13 @@ table.compact th:first-child,table.compact td:first-child{white-space:normal}
             <div class="form-grid form-grid3">
               <div class="field"><label>Total odometer (live from CarLinko)</label><input class="input" id="odoTotalDisplay" type="text" readonly></div>
               <div class="field"><label>EV odometer (km, from your car)</label><input class="input" id="odoEvInput" type="number" step="1" min="0" placeholder="e.g. 210"></div>
-              <div class="field"><label>Fuel odometer (km, from your car)</label><input class="input" id="odoFuelInput" type="number" step="1" min="0" placeholder="e.g. 236"></div>
+              <div class="field"><label>HEV / Fuel odometer (km, from your car)</label><input class="input" id="odoFuelInput" type="number" step="1" min="0" placeholder="e.g. 236"></div>
             </div>
             <div style="display:flex;gap:10px;align-items:center;margin-top:14px">
               <button class="btn primary" id="saveOdoBtn">Save odometer readings</button>
               <div class="small" id="odoSaveMsg"></div>
             </div>
-            <div class="note" style="margin-top:14px">CarLinko's telemetry sends only the <b>total odometer</b>; the separate EV and fuel odometer counters on your car's cluster are not transmitted. Enter them here once (or update after a trip) to show your exact car readings on the Overview. If left blank, Overview shows an estimated EV/fuel split from tracked driving instead.</div>
+            <div class="note" style="margin-top:14px">CarLinko sends only the <b>total odometer</b>; the separate EV and HEV counters on your car's display are not transmitted. Enter your car's exact numbers once — the dashboard remembers the total odometer at that moment and then <b>automatically adds the car's logged EV km and HEV/fuel km from each trip</b> (derived from EV range and fuel range drops), scaled so EV + HEV always equals the live total. Re-enter the car's exact numbers anytime to re-anchor. If left blank, Overview shows an estimated split from tracked driving.</div>
           </div>
         </div>
       </section>
@@ -658,7 +659,7 @@ document.querySelectorAll('#nav button').forEach(b=>b.addEventListener('click',(
 $('refreshBtn').addEventListener('click',()=>loadAll());
 $('logoutBtn').addEventListener('click', async()=>{
   try{ await fetch('api/logout',{method:'POST'}); }catch(e){}
-  try{ localStorage.clear(); sessionStorage.clear(); }catch(e){}
+  // Keep saved fuel fills, charging rates and odometer readings in this browser.
   location.href='login.html';
 });
 
@@ -767,18 +768,73 @@ const ODO_MANUAL = {
   get(){ return getJSON('odoManual',{}); },
   set(v){ setJSON('odoManual',v); }
 };
-function initOdoSettings(){
+// Per-day EV/HEV km logged by the car (from /api/history?month=), used to advance the
+// EV and HEV odometer readings form the day you entered them.
+const EV_HEV_DAYS = { get(){ return getJSON('evHevDays',{}); }, save(v){ setJSON('evHevDays',v); } };
+// Server day keys (/api/history) are UTC; use the same so dates line up across timezones.
+function serverDay(ts){ return new Date(ts).toISOString().slice(0,10); }
+function saveOdoReadings(ev, fuel){
+  const o={};
+  if(ev!=='' && ev!=null && isFinite(+ev) && +ev>=0) o.ev=+ev;
+  if(fuel!=='' && fuel!=null && isFinite(+fuel) && +fuel>=0) o.fuel=+fuel;
+  o.total = (DATA && DATA.odometer!=null && isFinite(+DATA.odometer)) ? +DATA.odometer : null;
+  const now=Date.now();
+  o.anchor_ts=now;
+  o.anchor_date=serverDay(now);
+  o.anchor_day_km=(DATA && DATA.km) ? (+DATA.km.today||0) : 0;
+  o.updated=now;
+  ODO_MANUAL.set(o);
+  if(DATA) renderOverview(DATA);
+}
+// Anchor EV/HEV readings to the total odometer they were entered at, then add the car's
+// own logged EV km / fuel km for every trip after that, so EV + HEV always equals the live total.
+function projectedOdo(d){
   const m=ODO_MANUAL.get();
-  $('odoEvInput').value = m.ev!=null ? String(m.ev) : '';
-  $('odoFuelInput').value = m.fuel!=null ? String(m.fuel) : '';
+  if(!(m.ev!=null && isFinite(+m.ev) && m.fuel!=null && isFinite(+m.fuel))) return null;
+  const live = d && d.odometer!=null && isFinite(+d.odometer) ? +d.odometer : null;
+  let anchor = m.total!=null && isFinite(+m.total) ? +m.total : live;
+  if(live==null || anchor==null) return {ev:+m.ev, fuel:+m.fuel, delta:0, exact:true, live:null, anchor};
+  if(anchor==null || live<anchor) anchor=live;
+  if(m.total==null || m.total!==anchor){ m.total=anchor; ODO_MANUAL.set(m); }
+  const delta=Math.max(0, live-anchor);
+  const s=mileageSplit(d);
+  const share=(s && s.share!=null) ? s.share : 50;
+  if(delta===0) return {ev:+m.ev, fuel:+m.fuel, delta:0, exact:true, live, anchor, share, fromTrips:false};
+  const days=EV_HEV_DAYS.get();
+  const anchorDate=m.anchor_date || serverDay(m.anchor_ts || Date.now());
+  const today=serverDay(Date.now());
+  const anchorDayKm=+m.anchor_day_km||0;
+  let evSum=0, fuelSum=0;
+  Object.keys(days).sort().forEach(day=>{
+    if(day<anchorDate || day>today) return;
+    let frac=1;
+    if(day===anchorDate){
+      const dkm=+days[day].km||0;
+      // Only count the part of the anchor day driven *after* the car readings were entered.
+      frac=dkm>0 ? Math.max(0,Math.min(1,(dkm-anchorDayKm)/dkm)) : 0;
+    }
+    evSum+=(+days[day].ev_km||0)*frac;
+    fuelSum+=(+days[day].fuel_km||0)*frac;
+  });
+  let ev, fuel, fromTrips=false;
+  if(evSum+fuelSum>0){
+    const scale=delta/(evSum+fuelSum);   // keep EV + HEV exactly equal to the live total
+    ev=Math.min(live,Math.max(0,Math.round(+m.ev+evSum*scale)));
+    fuel=Math.max(0,live-ev);
+    fromTrips=true;
+  }else{
+    ev=Math.min(live,Math.max(0,Math.round(+m.ev+delta*share/100)));
+    fuel=Math.max(0,live-ev);
+  }
+  return {ev, fuel, delta, exact:false, live, anchor, share, fromTrips};
+}
+function initOdoSettings(){
   $('saveOdoBtn').addEventListener('click',()=>{
-    const ev=$('odoEvInput').value.trim(), fuel=$('odoFuelInput').value.trim();
-    const o={};
-    if(ev!=='' && isFinite(+ev) && +ev>=0) o.ev=+ev;
-    if(fuel!=='' && isFinite(+fuel) && +fuel>=0) o.fuel=+fuel;
-    ODO_MANUAL.set(o);
+    saveOdoReadings($('odoEvInput').value.trim(), $('odoFuelInput').value.trim());
     $('odoSaveMsg').textContent='Saved — shown on Overview.';
-    if(DATA) renderOverview(DATA);
+  });
+  ['ovEvOdoInput','ovHevOdoInput'].forEach(id=>{
+    $(id).addEventListener('change',()=>saveOdoReadings($('ovEvOdoInput').value.trim(), $('ovHevOdoInput').value.trim()));
   });
 }
 function renderMileageSplit(d){
@@ -786,46 +842,63 @@ function renderMileageSplit(d){
   const s=mileageSplit(d);
   const c=SPLIT_CACHE.get();
   const trackedKm=Object.values(c).reduce((a,x)=>a+(+x.km||0),0);
-  const m=ODO_MANUAL.get();
-  const evManual = m.ev!=null && isFinite(+m.ev);
-  const fuelManual = m.fuel!=null && isFinite(+m.fuel);
+  const p=projectedOdo(d);
   $('ovOdoSplit').textContent = d.odometer!=null?fmt(d.odometer,0):'—';
-  $('ovEvMileage').textContent = evManual?fmt(m.ev,0):(s.ev!=null?fmt(s.ev,0):'—');
-  $('ovHevMileage').textContent = fuelManual?fmt(m.fuel,0):(s.hev!=null?fmt(s.hev,0):'—');
-  $('ovEvLabel').textContent = evManual?'EV odometer':'EV odometer (est.)';
-  $('ovFuelLabel').textContent = fuelManual?'Fuel odometer':'Fuel odometer (est.)';
-  $('ovSplitNote').textContent = (evManual||fuelManual)
-    ? 'Total odometer is live from CarLinko; EV & fuel odometer readings come from what you entered in Settings.'
+  $('ovEvMileage').textContent = p ? fmt(p.ev,0) : (s.ev!=null?fmt(s.ev,0):'—');
+  $('ovHevMileage').textContent = p ? fmt(p.fuel,0) : (s.hev!=null?fmt(s.hev,0):'—');
+  $('ovEvLabel').textContent = p ? (p.exact?'EV odometer (from car)':'EV odometer (car + logged EV km)') : 'EV odometer (est.)';
+  $('ovFuelLabel').textContent = p ? (p.exact?'HEV / Fuel odometer (from car)':'HEV / Fuel odometer (car + logged HEV km)') : 'HEV / Fuel odometer (est.)';
+  const evVal = p ? String(p.ev) : '';
+  const fuelVal = p ? String(p.fuel) : '';
+  if(document.activeElement!==$('ovEvOdoInput')) $('ovEvOdoInput').value = evVal;
+  if(document.activeElement!==$('ovHevOdoInput')) $('ovHevOdoInput').value = fuelVal;
+  if(document.activeElement!==$('odoEvInput')) $('odoEvInput').value = evVal;
+  if(document.activeElement!==$('odoFuelInput')) $('odoFuelInput').value = fuelVal;
+  $('ovSplitNote').textContent = p
+    ? (p.exact
+      ? `EV and HEV readings are from your car, entered at ${fmt(p.anchor,0)} km total. Your logged EV and HEV km are added automatically as you drive.`
+      : p.fromTrips
+        ? `Car's readings at ${fmt(p.anchor,0)} km + ${fmt(p.delta,0)} km tracked since, split into EV and HEV from the car's own range drops (scaled to the live total). Enter your car's exact numbers anytime to re-anchor.`
+        : `Anchored to your car's readings at ${fmt(p.anchor,0)} km; ${fmt(p.delta,0)} km since is split using recent EV/HEV driving (~${fmt(p.share,0)}% EV), so EV + HEV always equals the live total. Enter your car's exact numbers again anytime to re-anchor.`)
     : (s.ev!=null
-      ? `EV / fuel split estimated from ${fmt(trackedKm||s.total,0)} km tracked${d.lifetime?.since?' since '+d.lifetime.since:''}. Enter your car's exact EV & fuel odometer in Settings.`
-      : 'Enter your car’s EV & fuel odometer readings in Settings.');
-  $('vehSplitOdo').textContent = (evManual||fuelManual||s.ev!=null)
-    ? `EV ${evManual?fmt(m.ev,0):(s.ev!=null?fmt(s.ev,0):'—')}${evManual?'':' (est.)'} · Fuel ${fuelManual?fmt(m.fuel,0):(s.hev!=null?fmt(s.hev,0):'—')}${fuelManual?'':' (est.)'}`
-    : 'EV / Fuel odometer: enter in Settings';
+      ? `EV / HEV split estimated from ${fmt(trackedKm||s.total,0)} km tracked${d.lifetime?.since?' since '+d.lifetime.since:''}. Type your car's exact EV and HEV odometer in the boxes above.`
+      : 'Type your car’s EV and HEV odometer readings in the boxes above.');
+  $('vehSplitOdo').textContent = p
+    ? `EV ${fmt(p.ev,0)} · HEV ${fmt(p.fuel,0)}${p.exact?'':' (auto-added km)'}`
+    : ((s.ev!=null)
+      ? `EV ${fmt(s.ev,0)} (est.) · HEV ${fmt(s.hev,0)} (est.)`
+      : 'EV / HEV odometer: enter above');
   if($('odoTotalDisplay')) $('odoTotalDisplay').value = d.odometer!=null?fmt(d.odometer,0):'—';
 }
 async function refreshMileageSplit(){
   try{
-    if(Date.now()-SPLIT_CACHE.age() < 30*60*1000 && Object.keys(SPLIT_CACHE.get()).length){
-      renderMileageSplit(DATA); return;
-    }
+    const now=Date.now();
+    const fresh=now-SPLIT_CACHE.age() < 30*60*1000;
     const start=sinceMonthKey(DATA);
+    const cur=serverDay(now).slice(0,7);
     const months=[]; let k=start, guard=0;
-    while(guard++<24 && k<=monthKeyNow()){ months.push(k); k=shiftMonthKey(k,1); }
+    while(guard++<24 && k<=cur){ months.push(k); k=shiftMonthKey(k,1); }
     const cached=SPLIT_CACHE.get();
-    const need=months.filter(x=>!cached[x]);
+    const need=months.filter(x=> x===cur || !fresh || !cached[x]);  // refresh current month every poll
+    const days=EV_HEV_DAYS.get();
     await Promise.all(need.map(async key=>{
       try{
         const r=await fetch('api/history?month='+encodeURIComponent(key),{cache:'no-store'});
         if(!r.ok) return;
-        const j=await r.json(), days=j.days||[];
-        cached[key]={km:days.reduce((a,x)=>a+(+x.km||0),0),
-                     ev_km:days.reduce((a,x)=>a+(+x.ev_km||0),0),
-                     fuel_km:days.reduce((a,x)=>a+(+x.fuel_km||0),0)};
+        const j=await r.json(), list=j.days||[];
+        cached[key]={km:list.reduce((a,x)=>a+(+x.km||0),0),
+                     ev_km:list.reduce((a,x)=>a+(+x.ev_km||0),0),
+                     fuel_km:list.reduce((a,x)=>a+(+x.fuel_km||0),0)};
+        list.forEach(x=>{
+          const day=x.d;
+          if(day==null) return;
+          days[key+'-'+String(day).padStart(2,'0')]={km:+x.km||0, ev_km:+x.ev_km||0, fuel_km:+x.fuel_km||0};
+        });
       }catch(e){}
     }));
     SPLIT_CACHE.save(cached);
-    localStorage.setItem('evHevFetchedAt',String(Date.now()));
+    EV_HEV_DAYS.save(days);
+    localStorage.setItem('evHevFetchedAt',String(now));
     renderMileageSplit(DATA);
   }catch(e){ console.error(e); }
 }
