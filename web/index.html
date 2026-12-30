@@ -102,11 +102,13 @@ a{color:inherit;text-decoration:none}
 .meta-box .u{font-size:12px;color:var(--muted);font-weight:600;margin-left:4px}
 .section-gap{margin-top:16px}
 .table-wrap{overflow:auto}
-table{width:100%;border-collapse:collapse;min-width:680px}
-th,td{padding:13px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+table{width:100%;border-collapse:collapse;min-width:0}
+th,td{padding:10px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
 th{color:var(--muted);font-size:12px;font-weight:600}
 td{font-size:13px}
 tr:hover td{background:#1e2327}
+table.compact th,table.compact td{padding:7px 8px;font-size:12px;white-space:nowrap}
+table.compact th:first-child,table.compact td:first-child{white-space:normal}
 .muted{color:var(--muted)}
 .right{text-align:right}
 .mono{font-variant-numeric:tabular-nums}
@@ -140,6 +142,7 @@ tr:hover td{background:#1e2327}
 .note{color:var(--muted);font-size:12px;line-height:1.6}
 .input, select.input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line2);background:#171b1e;color:var(--text)}
 .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.form-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .field label{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}
 .small{font-size:12px;color:var(--muted)}
 .footer-note{margin-top:18px;color:var(--muted);font-size:12px}
@@ -149,7 +152,7 @@ tr:hover td{background:#1e2327}
   .app{flex-direction:column}.sidebar{width:auto;flex:none;position:static;min-height:0;border-right:0;border-bottom:1px solid var(--line)}
   .nav{flex-direction:row;flex-wrap:wrap}.nav button{width:auto}
   .topbar{padding:16px 18px;position:static}.content{padding:18px}
-  .cards4,.cards3,.cards2,.stats-row,.form-grid,.kpi-grid{grid-template-columns:1fr}.vehicle-name{font-size:24px}
+  .cards4,.cards3,.cards2,.stats-row,.form-grid,.form-grid3,.kpi-grid{grid-template-columns:1fr}.vehicle-name{font-size:24px}
 }
 /* Diagnostics & Analytics */
 .inspect-wrap{position:relative;display:grid;place-items:center;background:#fff;border:1px solid #dfe4e6;border-radius:14px;padding:10px;min-height:240px;overflow:hidden}
@@ -296,8 +299,8 @@ tr:hover td{background:#1e2327}
             </div>
             <div class="mileage-split">
               <div class="mileage-item"><div class="k">Total odometer</div><div class="v"><span id="ovOdoSplit">—</span><span class="u">km</span></div></div>
-              <div class="mileage-item ev"><div class="k">EV mileage (est.)</div><div class="v"><span id="ovEvMileage">—</span><span class="u">km</span></div></div>
-              <div class="mileage-item hev"><div class="k">HEV mileage (est.)</div><div class="v"><span id="ovHevMileage">—</span><span class="u">km</span></div></div>
+              <div class="mileage-item ev"><div class="k" id="ovEvLabel">EV odometer (est.)</div><div class="v"><span id="ovEvMileage">—</span><span class="u">km</span></div></div>
+              <div class="mileage-item hev"><div class="k" id="ovFuelLabel">Fuel odometer (est.)</div><div class="v"><span id="ovHevMileage">—</span><span class="u">km</span></div></div>
             </div>
             <div class="muted" style="font-size:11px;margin-top:8px" id="ovSplitNote">EV / HEV split estimated from battery &amp; fuel range drops since tracking began.</div>
           </div>
@@ -338,7 +341,7 @@ tr:hover td{background:#1e2327}
           <div class="card-b">
             <div class="small" id="calTotals" style="margin-bottom:12px">—</div>
             <div class="table-wrap">
-              <table style="min-width:760px">
+              <table class="compact">
                 <thead><tr><th>Day</th><th class="right">Distance</th><th class="right">EV energy</th><th class="right">Fuel used</th><th class="right">EV eff.</th><th class="right">Cost (est.)</th></tr></thead>
                 <tbody id="monthBody"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
               </table>
@@ -353,7 +356,7 @@ tr:hover td{background:#1e2327}
           <div class="card">
             <div class="card-h"><div><h3>Trips</h3><div class="meta">Recent outings (folded). Click a trip with location to show route.</div></div><div class="meta" id="tripCount">—</div></div>
             <div class="card-b table-wrap">
-              <table>
+              <table class="compact">
                 <thead><tr><th>When</th><th>From → To</th><th class="right">Distance</th><th class="right">Duration</th><th class="right">Avg</th></tr></thead>
                 <tbody id="tripsBody"><tr><td colspan="5" class="muted">No trips yet.</td></tr></tbody>
               </table>
@@ -389,7 +392,7 @@ tr:hover td{background:#1e2327}
         <div class="card section-gap">
           <div class="card-h"><div><h3>Charging sessions</h3><div class="meta">Set AC/DC and Rs/kWh per session. Cost uses billed kWh × your rate.</div></div><div class="meta" id="sessCount">—</div></div>
           <div class="card-b table-wrap">
-            <table style="min-width:980px">
+            <table class="compact">
               <thead><tr><th>When</th><th>Session</th><th>Type</th><th>Rate</th><th class="right">Billed kWh</th><th class="right">Avg kW</th><th class="right">Cost</th></tr></thead>
               <tbody id="sessBody"><tr><td colspan="7" class="muted">No sessions yet.</td></tr></tbody>
             </table>
@@ -472,6 +475,22 @@ tr:hover td{background:#1e2327}
             </div>
           </div>
         </div>
+
+        <div class="card section-gap">
+          <div class="card-h"><div><h3>Odometer readings from your car</h3><div class="meta">Enter the EV and fuel odometer numbers shown on your car's display</div></div></div>
+          <div class="card-b">
+            <div class="form-grid form-grid3">
+              <div class="field"><label>Total odometer (live from CarLinko)</label><input class="input" id="odoTotalDisplay" type="text" readonly></div>
+              <div class="field"><label>EV odometer (km, from your car)</label><input class="input" id="odoEvInput" type="number" step="1" min="0" placeholder="e.g. 210"></div>
+              <div class="field"><label>Fuel odometer (km, from your car)</label><input class="input" id="odoFuelInput" type="number" step="1" min="0" placeholder="e.g. 236"></div>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center;margin-top:14px">
+              <button class="btn primary" id="saveOdoBtn">Save odometer readings</button>
+              <div class="small" id="odoSaveMsg"></div>
+            </div>
+            <div class="note" style="margin-top:14px">CarLinko's telemetry sends only the <b>total odometer</b>; the separate EV and fuel odometer counters on your car's cluster are not transmitted. Enter them here once (or update after a trip) to show your exact car readings on the Overview. If left blank, Overview shows an estimated EV/fuel split from tracked driving instead.</div>
+          </div>
+        </div>
       </section>
 
       <section class="page" id="page-diagnostics">
@@ -525,7 +544,7 @@ tr:hover td{background:#1e2327}
           <div class="card">
             <div class="card-h"><div><h3>Doors & windows</h3><div class="meta">Reported body state</div></div></div>
             <div class="card-b table-wrap">
-              <table>
+              <table class="compact">
                 <thead><tr><th>Position</th><th>Door</th><th>Window</th></tr></thead>
                 <tbody id="doorsBody"></tbody>
               </table>
@@ -594,7 +613,7 @@ tr:hover td{background:#1e2327}
             <div class="card-b">
               <div class="kpi-grid" id="anEnergyGrid"></div>
               <div class="table-wrap" style="margin-top:14px">
-                <table>
+                <table class="compact">
                   <thead><tr><th>Charging by location</th><th class="right">Billed kWh</th><th class="right">Cost</th></tr></thead>
                   <tbody id="anChargeLocBody"></tbody>
                 </table>
@@ -744,20 +763,46 @@ function mileageSplit(d){
   const ev=Math.round(total*evRaw/(evRaw+fuelRaw));
   return {total, ev, hev:Math.max(0,total-ev), share:evRaw/(evRaw+fuelRaw)*100};
 }
+const ODO_MANUAL = {
+  get(){ return getJSON('odoManual',{}); },
+  set(v){ setJSON('odoManual',v); }
+};
+function initOdoSettings(){
+  const m=ODO_MANUAL.get();
+  $('odoEvInput').value = m.ev!=null ? String(m.ev) : '';
+  $('odoFuelInput').value = m.fuel!=null ? String(m.fuel) : '';
+  $('saveOdoBtn').addEventListener('click',()=>{
+    const ev=$('odoEvInput').value.trim(), fuel=$('odoFuelInput').value.trim();
+    const o={};
+    if(ev!=='' && isFinite(+ev) && +ev>=0) o.ev=+ev;
+    if(fuel!=='' && isFinite(+fuel) && +fuel>=0) o.fuel=+fuel;
+    ODO_MANUAL.set(o);
+    $('odoSaveMsg').textContent='Saved — shown on Overview.';
+    if(DATA) renderOverview(DATA);
+  });
+}
 function renderMileageSplit(d){
   if(!d) return;
   const s=mileageSplit(d);
   const c=SPLIT_CACHE.get();
   const trackedKm=Object.values(c).reduce((a,x)=>a+(+x.km||0),0);
+  const m=ODO_MANUAL.get();
+  const evManual = m.ev!=null && isFinite(+m.ev);
+  const fuelManual = m.fuel!=null && isFinite(+m.fuel);
   $('ovOdoSplit').textContent = d.odometer!=null?fmt(d.odometer,0):'—';
-  $('ovEvMileage').textContent = s.ev!=null?fmt(s.ev,0):'—';
-  $('ovHevMileage').textContent = s.hev!=null?fmt(s.hev,0):'—';
-  $('ovSplitNote').textContent = s.ev!=null
-    ? `EV / HEV split estimated from ${fmt(trackedKm||s.total,0)} km tracked${d.lifetime?.since?' since '+d.lifetime.since:''}; CarLinko has no separate cumulative counters.`
-    : 'EV / HEV split needs driving data.';
-  $('vehSplitOdo').textContent = s.ev!=null
-    ? `EV ${fmt(s.ev,0)} · HEV ${fmt(s.hev,0)} km (est.)`
-    : 'EV / HEV split needs driving data';
+  $('ovEvMileage').textContent = evManual?fmt(m.ev,0):(s.ev!=null?fmt(s.ev,0):'—');
+  $('ovHevMileage').textContent = fuelManual?fmt(m.fuel,0):(s.hev!=null?fmt(s.hev,0):'—');
+  $('ovEvLabel').textContent = evManual?'EV odometer':'EV odometer (est.)';
+  $('ovFuelLabel').textContent = fuelManual?'Fuel odometer':'Fuel odometer (est.)';
+  $('ovSplitNote').textContent = (evManual||fuelManual)
+    ? 'Total odometer is live from CarLinko; EV & fuel odometer readings come from what you entered in Settings.'
+    : (s.ev!=null
+      ? `EV / fuel split estimated from ${fmt(trackedKm||s.total,0)} km tracked${d.lifetime?.since?' since '+d.lifetime.since:''}. Enter your car's exact EV & fuel odometer in Settings.`
+      : 'Enter your car’s EV & fuel odometer readings in Settings.');
+  $('vehSplitOdo').textContent = (evManual||fuelManual||s.ev!=null)
+    ? `EV ${evManual?fmt(m.ev,0):(s.ev!=null?fmt(s.ev,0):'—')}${evManual?'':' (est.)'} · Fuel ${fuelManual?fmt(m.fuel,0):(s.hev!=null?fmt(s.hev,0):'—')}${fuelManual?'':' (est.)'}`
+    : 'EV / Fuel odometer: enter in Settings';
+  if($('odoTotalDisplay')) $('odoTotalDisplay').value = d.odometer!=null?fmt(d.odometer,0):'—';
 }
 async function refreshMileageSplit(){
   try{
@@ -1535,6 +1580,7 @@ async function loadAll(){
 
 // Init
 initMap();
+initOdoSettings();
 loadAll();
 setInterval(loadAll, 60000);
 </script>
