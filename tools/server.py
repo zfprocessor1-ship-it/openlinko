@@ -837,26 +837,31 @@ def km_by_day(data, resync_skip=True):
 def fold_outings(trips):
     """build_trips() splits on every >3 min stop and the log is sparse, so one drive is many
     fragments (some "0 min" at 2000 km/h -- late cloud catch-ups). Fragments parked under
-    OUTING_GAP apart are folded into one outing. No per-outing energy: the SoC drop often lands
-    while parked (see day_energy), so outing kWh would disagree with the day's figure.
+    OUTING_GAP apart are folded into one outing. Per-outing kWh is summed from trip segments
+    when available (may be missing/partial because SoC drops can land while parked).
     avg_kmh = km / outing span (red lights and short stops included), only for outings of 3+ min:
     the log is too sparse for a moving-time figure. Oldest first."""
     outs = []
     for t in sorted(trips, key=lambda t: t["start_ts"]):
+        tk = t.get("kwh")
         if outs and t["start_ts"] - outs[-1]["end_ts"] <= OUTING_GAP:
             o = outs[-1]
             o["end_ts"] = max(o["end_ts"], t["end_ts"]); o["km"] += t["km"]; o["legs"] += 1
+            if tk is not None: o["kwh"] = (o.get("kwh") or 0.0) + float(tk); o["kwh_parts"] = o.get("kwh_parts",0)+1
         else:
-            outs.append({"start_ts": t["start_ts"], "end_ts": t["end_ts"], "km": t["km"], "legs": 1})
+            outs.append({"start_ts": t["start_ts"], "end_ts": t["end_ts"], "km": t["km"], "legs": 1,
+                         "kwh": (float(tk) if tk is not None else None), "kwh_parts": (1 if tk is not None else 0)})
     res = []
     for o in outs:
         lt0, lt1 = time.localtime(o["start_ts"]), time.localtime(o["end_ts"])
         span = o["end_ts"] - o["start_ts"]
+        kwh = round(o["kwh"], 2) if o.get("kwh") is not None and o.get("kwh_parts") else None
         res.append({"start_ts": o["start_ts"], "end_ts": o["end_ts"],
                     "day": time.strftime("%a %d %b", lt0),
                     "from": time.strftime("%H:%M", lt0), "to": time.strftime("%H:%M", lt1),
                     "km": o["km"], "min": round(span / 60),
                     "avg_kmh": round(o["km"] / (span / 3600.0)) if span >= 180 else None,
+                    "kwh": kwh,
                     "legs": o["legs"]})
     return res
 
@@ -1091,13 +1096,15 @@ def analyze(data, trips, kwh_day):
     out["charging"]["month_cost"] = round(sum(
         s["kwh"] / chg_eff(s["soc1"]) * TARIFF_IDR for s in sess
         if time.strftime("%Y-%m", time.localtime(s["start"])) == month))
-    out["charging"]["history"] = [                     # recent finished/ongoing sessions, newest first
+    out["charging"]["history"] = [                     # finished/ongoing sessions, newest first
         {"dt": time.strftime("%d %b %H:%M", time.localtime(s["start"])),
+         "start_ts": int(s["start"]),
          "kwh": round(s["kwh"], 1), "kwh_billed": round(s["kwh"] / chg_eff(s["soc1"]), 1),
          "dur_min": round((s["end"] - s["start"]) / 60),
-         "avg_kw": round(s["avg"], 1), "soc0": s["soc0"], "soc1": s["soc1"],
+         "avg_kw": round(s["avg"], 1), "peak_kw": round(s.get("peak") or 0, 1) or None,
+         "soc0": s["soc0"], "soc1": s["soc1"],
          "cost": round(s["kwh"] / chg_eff(s["soc1"]) * TARIFF_IDR)}
-        for s in sess[::-1][:6] if s["kwh"] > 0.3]
+        for s in sess[::-1] if s["kwh"] > 0.3]
     total_dsoc = sum(max(0, s["soc1"] - s["soc0"]) for s in sess)
     out["health"] = {
         "usable_kwh": CAP_KWH,                          # design usable; verified vs receipts (no SoH byte exists)
@@ -1145,7 +1152,9 @@ def analyze(data, trips, kwh_day):
         out["charging"]["session"] = session_detail(detail)
     trips_all = trips
     out["trips"] = trips_all[:8]
-    out["outings"] = fold_outings(trips_all)[::-1][:8]   # newest first, what the UIs list
+    outings_all = fold_outings(trips_all)[::-1]          # newest first
+    out["outings"] = outings_all[:8]                     # compat: recent for overview
+    out["outings_all"] = outings_all                     # full list for Trips tab/month filter
     # Overall average speed = total distance / total time, not the mean of per-trip averages
     # (one short burst trip would dominate -- a cloud catch-up of a few km in ~10 s reads as
     # 700+ km/h). Only trips that actually lasted a minute count; sub-minute "trips" are
@@ -1378,9 +1387,10 @@ def demo_summary():
         "outings": [{"day": time.strftime("%a %d %b", time.localtime(now - h * 3600)),
                      "from": time.strftime("%H:%M", time.localtime(now - h * 3600)),
                      "to": time.strftime("%H:%M", time.localtime(now - h * 3600 + mn * 60)),
-                     "km": km, "min": mn, "avg_kmh": v, "legs": lg}
+                     "km": km, "min": mn, "avg_kmh": v, "kwh": round(km*0.13,1), "legs": lg}
                     for h, km, mn, v, lg in ((5, 52, 78, 44, 3), (29, 27, 46, 39, 2),
                                              (54, 63, 85, 48, 4), (78, 18, 33, 33, 1))],
+        "outings_all": None,
         "tpms": [{"pos": p, "psi": None, "temp": None, "valid": False} for p in TPMS_POS],
         "tpms_updated": None, "tpms_age_min": None, "tpms_live": False, "tpms_raw": None,
         "tyre_status": "Normal", "tyre_indirect": True,
