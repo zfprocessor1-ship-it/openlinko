@@ -860,6 +860,27 @@ def fold_outings(trips):
                     "legs": o["legs"]})
     return res
 
+
+def last_drive_start(data, resync_skip=True):
+    """Timestamp of the latest moment the odometer rose (best proxy for 'car started / driven').
+    Falls back to trip start. Returns epoch seconds or None."""
+    last = None
+    fr = [(ts, d.get("odometer")) for ts, _dt, d in data if d.get("odometer") is not None]
+    for i in range(1, len(fr)):
+        ts0, o0 = fr[i-1]; ts1, o1 = fr[i]
+        gap = ts1 - ts0
+        if o1 <= o0 or gap > KM_GAP_MAX:
+            continue
+        dist = o1 - o0
+        if resync_skip and dist > max(ODO_RESYNC_KM, gap / 3600.0 * ODO_MAX_KMH):
+            continue
+        last = ts0
+    if last is None:
+        trips = build_trips(data, resync_skip)
+        if trips:
+            last = trips[0].get("start_ts")
+    return last
+
 def day_energy(data, resync_skip):
     """kWh used per day from EVERY SoC drop observed between consecutive frames, not just drops
     inside trips -- a drop often lands while parked (e.g. the BMS settles a minute after you
@@ -1645,6 +1666,9 @@ def _summary():
     out["health"] = res.get("health", {})
     out["lifetime"] = res.get("lifetime", {})
     out["battery_care"] = res.get("battery_care", {})
+    lds = last_drive_start(data, resync_skip)
+    out["last_drive_ts"] = int(lds) if lds else None
+    out["last_drive_dt"] = time.strftime("%d %b %Y %H:%M", time.localtime(lds)) if lds else None
     out["drain"] = parked_drain(data)                  # SoC lost across offline/parked gaps
     # 12V battery watch (directly measured): 7-day min + status (readings are DC-DC-supported while awake)
     v7 = [d2.get("volt12") for ts2, dt2, d2 in data if d2.get("volt12") and time.time() - ts2 <= 7 * 86400]
