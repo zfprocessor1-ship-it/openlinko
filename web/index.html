@@ -23,10 +23,11 @@ button,input,select{font:inherit;color:inherit} button{cursor:pointer}
 a{color:inherit;text-decoration:none}
 .app{display:flex;min-height:100vh}
 .sidebar{width:240px;flex:0 0 240px;background:#121517;border-right:1px solid var(--line);padding:20px 16px;position:sticky;top:0;align-self:flex-start;min-height:100vh}
-.brand{display:flex;align-items:center;gap:12px;padding:6px 8px 18px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.brand{display:flex;align-items:center;justify-content:center;gap:12px;padding:2px 0 14px;border-bottom:1px solid var(--line);margin-bottom:14px}
 .brand-mark{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#2f7d57,#65d48b);display:grid;place-items:center;color:#102116;font-weight:800;font-size:16px}
 .brand h1{margin:0;font-size:16px;font-weight:700;letter-spacing:-.01em}
 .brand .sub{display:block;color:var(--muted);font-size:12px;margin-top:2px;font-weight:500}
+.brand .shs-badge{width:100%;max-width:240px;max-height:170px;object-fit:contain;display:block}
 .nav{display:flex;flex-direction:column;gap:4px;margin-top:8px}
 .nav button{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:transparent;color:var(--muted);text-align:left}
 .nav button:hover{background:#1a1f22;color:var(--text)}
@@ -52,7 +53,7 @@ a{color:inherit;text-decoration:none}
 .grid{display:grid;gap:16px}
 .cards4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .cards5{grid-template-columns:repeat(5,minmax(0,1fr))}
-.shs-badge{max-width:208px;max-height:80px;object-fit:contain;display:block}
+
 .cards3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .cards2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);min-width:0}
