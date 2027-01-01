@@ -1695,6 +1695,51 @@ def _summary():
         out["volt12_rest7d"] = r
         out["volt12_status"] = "critical" if r < 12.0 else ("low" if r < 12.5 else "ok")
     out["insights"] = insights(out)
+    # Current EV range: EV km covered over the most recent energy window (~full usable pack).
+    try:
+        net = net_day(kwh_day, regen_day)
+        win_target = 15.9 if CAP_KWH and CAP_KWH < 25 else float(CAP_KWH or 15.9)
+        # Day/analytics method: net day energy + EV range-drop km (same basis as Analytics/Distance by day)
+        win_kwh = 0.0; win_ev_km = 0.0
+        for day in sorted(net.keys(), reverse=True):
+            dk = max(0.0, float(net.get(day, 0.0) or 0.0))
+            de = float(ev_drop.get(day, 0.0) or 0.0)
+            if dk <= 0 and de <= 0:
+                continue
+            if win_kwh + dk > win_target and dk > 0:
+                need = win_target - win_kwh
+                frac = need / dk
+                win_kwh += need
+                win_ev_km += de * frac
+                break
+            win_kwh += dk
+            win_ev_km += de
+        out["insights"]["current_ev_range_day_km"] = round(win_ev_km) if win_kwh >= 3 else None
+        out["insights"]["current_ev_range_day_kwh"] = round(win_kwh, 1)
+        out["insights"]["current_ev_range_window_kwh"] = round(win_target, 1)
+        # backward compat
+        out["insights"]["current_ev_range_km"] = out["insights"]["current_ev_range_day_km"]
+        out["insights"]["current_ev_range_kwh"] = out["insights"]["current_ev_range_day_kwh"]
+
+        # Trip-attributed method: sum outing/trip-segment kWh (same basis as Trips list energy column)
+        win_kwh2 = 0.0; win_km2 = 0.0
+        for o in fold_outings(trips_all)[::-1]:  # newest first
+            ok = o.get("kwh")
+            if ok is None or ok <= 0:
+                continue
+            km = float(o.get("km") or 0.0)
+            if win_kwh2 + ok > win_target:
+                need = win_target - win_kwh2
+                frac = need / ok
+                win_kwh2 += need
+                win_km2 += km * frac
+                break
+            win_kwh2 += ok
+            win_km2 += km
+        out["insights"]["current_ev_range_trip_km"] = round(win_km2) if win_kwh2 >= 3 else None
+        out["insights"]["current_ev_range_trip_kwh"] = round(win_kwh2, 1)
+    except Exception:
+        pass
     lf = out.get("lifetime") or {}                     # saved-vs-petrol over distance actually driven
     rpkm_l = out["insights"].get("rp_per_km")
     if lf.get("km"):
