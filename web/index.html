@@ -78,16 +78,26 @@ a{color:inherit;text-decoration:none}
 .stat .k{color:var(--muted);font-size:12px;margin-bottom:6px}
 .stat .v{font-size:20px;font-weight:700;letter-spacing:-.02em}
 .stat .u{color:var(--muted);font-size:12px;font-weight:600;margin-left:4px}
-.battery-panel{padding:22px}
-.battery-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
-.soc{font-size:46px;font-weight:800;letter-spacing:-.04em;line-height:1}
-.soc .pct{font-size:20px;color:var(--muted);margin-left:2px}
-.fuel-bar{height:10px;background:#171b1e;border:1px solid var(--line);border-radius:999px;overflow:hidden}
-.fuel-fill{height:100%;width:0;background:linear-gradient(90deg,#e0a94b,#f2c35c);border-radius:999px;transition:width .4s ease}
-.battery-bar{height:12px;background:#171b1e;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:18px 0 6px}
-.battery-fill{height:100%;width:0%;background:linear-gradient(90deg,#2d8f5f,#65d48b);border-radius:999px;transition:width .5s ease}
-.bar-cap{display:flex;justify-content:space-between;gap:10px;font-size:11px;color:var(--muted);margin-bottom:8px}
-.bar-cap b{color:var(--text);font-weight:700}
+.battery-panel{padding:20px}
+.energy-block{margin-bottom:18px}
+.energy-block:last-of-type{margin-bottom:14px}
+.energy-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:10px}
+.energy-title{display:flex;gap:10px;align-items:flex-start}
+.energy-ico{width:20px;height:20px;display:inline-grid;place-items:center;border-radius:999px;font-size:13px;margin-top:2px}
+.energy-ico.ev{color:#87f0a3;background:rgba(71,192,117,.12)}
+.energy-ico.fuel{color:#f2c06a;background:rgba(232,166,74,.12)}
+.energy-title .label{font-size:14px;font-weight:600;color:#eef3f5}
+.energy-title .sub{font-size:12px;color:var(--muted);margin-top:3px}
+.energy-pct{font-size:34px;font-weight:800;line-height:1;letter-spacing:-.03em;color:#f3f6f7}
+.energy-pct .unit{font-size:18px;color:#dfe6e8;margin-left:2px;font-weight:700}
+.energy-track{height:14px;background:#3a3d40;border:1px solid #4a4f53;border-radius:999px;overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.45)}
+.energy-fill{height:100%;width:0%;border-radius:999px;position:relative;transition:width .35s ease;min-width:0}
+.energy-fill.ev{background:linear-gradient(90deg,#66d676 0%,#83ef86 55%,#98f59a 100%);box-shadow:0 0 0 1px rgba(150,255,160,.12) inset}
+.energy-fill.fuel{background:linear-gradient(90deg,#efbe63 0%,#f2cf73 55%,#f6da86 100%);box-shadow:0 0 0 1px rgba(255,225,150,.12) inset}
+.energy-gloss{position:absolute;left:6px;right:6px;top:2px;height:4px;border-radius:999px;background:rgba(255,255,255,.45)}
+.energy-meta{display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-size:12px;color:var(--muted)}
+.energy-meta span:last-child{color:#d8e0e3}
+.fuel-bar,.battery-bar,.bar-cap,.battery-head,.soc{display:none}
 .mileage-split{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
 .mileage-item{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#191d20}
 .mileage-item .k{color:var(--muted);font-size:11px;margin-bottom:4px}
@@ -279,20 +289,22 @@ table.compact th:first-child,table.compact td:first-child{white-space:normal}
           </div>
 
           <div class="card battery-panel">
-            <div class="battery-head">
-              <div>
-                <div class="muted" style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em">Battery</div>
-                <div class="soc" style="margin-top:10px"><span id="ovSoc">—</span><span class="pct">%</span></div>
-                <div class="muted" style="margin-top:8px" id="ovChargeState">Not charging</div>
+            <div class="energy-block">
+              <div class="energy-head">
+                <div class="energy-title"><span class="energy-ico ev">⚡</span><div><div class="label">Battery</div><div class="sub" id="ovChargeState">Not charging</div></div></div>
+                <div class="energy-pct"><span id="ovSoc">—</span><span class="unit">%</span></div>
               </div>
-              <div style="text-align:right">
-                <div class="muted" style="font-size:12px">Fuel tank</div>
-                <div style="font-size:24px;font-weight:700;margin-top:6px"><span id="ovFuelPct">—</span><span style="font-size:14px;color:var(--muted)">%</span></div>
-              </div>
+              <div class="energy-track"><div class="energy-fill ev" id="ovSocBar"><span class="energy-gloss"></span></div></div>
+              <div class="energy-meta"><span id="ovEvRangeMeta">EV range — km</span><span id="ovSocLbl">—%</span></div>
             </div>
-            <div class="battery-bar"><div class="battery-fill" id="ovSocBar"></div></div>
-            <div class="bar-cap"><span>Battery <b id="ovSocLbl">—%</b></span><span>Fuel tank <b id="ovFuelLbl">—%</b></span></div>
-            <div class="fuel-bar"><div class="fuel-fill" id="ovFuelBar"></div></div>
+            <div class="energy-block">
+              <div class="energy-head">
+                <div class="energy-title"><span class="energy-ico fuel">⛽</span><div><div class="label">Fuel</div><div class="sub" id="ovFuelSub">Petrol tank</div></div></div>
+                <div class="energy-pct"><span id="ovFuelPct">—</span><span class="unit">%</span></div>
+              </div>
+              <div class="energy-track"><div class="energy-fill fuel" id="ovFuelBar"><span class="energy-gloss"></span></div></div>
+              <div class="energy-meta"><span id="ovFuelRangeMeta">Fuel range — km</span><span id="ovFuelLbl">—%</span></div>
+            </div>
             <div class="battery-meta">
               <div class="meta-box"><div class="k">Energy left (est.)</div><div class="v"><span id="ovKwhLeft">—</span><span class="u">kWh</span></div></div>
               <div class="meta-box"><div class="k">Usable battery</div><div class="v"><span id="ovKwhCap">—</span><span class="u">kWh</span></div></div>
@@ -1031,6 +1043,9 @@ function renderOverview(d){
   $('ovFuelPct').textContent = fuel.pct==null?'—':fmt(fuel.pct,0);
   $('ovFuelBar').style.width = (fuel.pct==null?0:Math.max(0,Math.min(100,+fuel.pct))) + '%';
   $('ovFuelLbl').textContent = fuel.pct==null?'—%':fmt(fuel.pct,0)+'%';
+  const evMeta=$('ovEvRangeMeta'); if(evMeta) evMeta.textContent = 'EV range ' + (evRange==null?'—':fmt(evRange,0)+' km');
+  const fuelMeta=$('ovFuelRangeMeta'); if(fuelMeta) fuelMeta.textContent = 'Fuel range ' + (fuelRange==null?'—':fmt(fuelRange,0)+' km');
+  const fuelSub=$('ovFuelSub'); if(fuelSub) fuelSub.textContent = fuel.pct==null ? 'Petrol tank' : ('Petrol tank · '+fmt(fuel.pct,0)+'%');
   $('ovAvgSpeed').textContent = d.avg_speed==null?'—':fmt(d.avg_speed,0);
 
   const cap = (d.health && d.health.usable_kwh) || d.battery_kwh;
@@ -1612,8 +1627,15 @@ function renderDiagnostics(d){
   // Consumption
   const dayEffs = ((MONTH&&MONTH.days)||[]).filter(x=>+x.km>0 && +x.kwh>0 && x.eff!=null);
   const wEff = dayEffs.length ? (dayEffs.reduce((a,x)=>a+(+x.eff)*(+x.kwh),0)/dayEffs.reduce((a,x)=>a+(+x.kwh),0)) : null;
+  const winTarget = (d.insights && d.insights.current_ev_range_window_kwh) || ((d.health&&d.health.usable_kwh)||d.battery_kwh||15.9);
+  const dayRange = d.insights && d.insights.current_ev_range_day_km;
+  const dayWin = d.insights && d.insights.current_ev_range_day_kwh;
+  const tripRange = d.insights && d.insights.current_ev_range_trip_km;
+  const tripWin = d.insights && d.insights.current_ev_range_trip_kwh;
   $('consumptionGrid').innerHTML = [
     diagStatusItem('Recent consumption (car)', d.energy&&d.energy.consumption!=null?fmt(d.energy.consumption,1)+' <span style="font-size:13px;color:var(--muted)">kWh/100km</span>':'—','Live car reading'),
+    diagStatusItem('Current EV range (last '+fmt(winTarget,1)+' kWh) — based on trip energy', tripRange!=null?fmt(tripRange,0)+' <span style="font-size:13px;color:var(--muted)">km</span>':'—', tripWin!=null?('From last '+fmt(tripWin,1)+' kWh trip energy consumed (same basis as Trips list energy column)'):'Needs enough trips with attributed energy'),
+    diagStatusItem('Current EV range (last '+fmt(winTarget,1)+' kWh) — based on SOC', dayRange!=null?fmt(dayRange,0)+' <span style="font-size:13px;color:var(--muted)">km</span>':'—', dayWin!=null?('From last '+fmt(dayWin,1)+' kWh SOC/day total energy (same basis as Analytics, Distance by day, Trip summary)'):'Needs enough logged EV driving'),
     diagStatusItem('Rated (WLTP)', d.wltp_kwh_100!=null?fmt(d.wltp_kwh_100,1)+' <span style="font-size:13px;color:var(--muted)">kWh/100km</span>':'—','Official EV figure'),
     diagStatusItem('Fuel consumption', d.fuel&&d.fuel.l_100!=null?fmt(d.fuel.l_100,1)+' <span style="font-size:13px;color:var(--muted)">L/100km</span>':'—','Car-reported combined'),
     diagStatusItem('Real-world EV (month)', wEff!=null?fmt(wEff,1)+' <span style="font-size:13px;color:var(--muted)">kWh/100km</span>':'—','Weighted from logged days'),
