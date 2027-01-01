@@ -357,12 +357,18 @@ table.compact th:first-child,table.compact td:first-child{white-space:normal}
       <section class="page" id="page-trips">
         <div class="split">
           <div class="card">
-            <div class="card-h"><div><h3>Trips</h3><div class="meta">Recent outings (folded). Click a trip with location to show route.</div></div><div class="meta" id="tripCount">—</div></div>
+            <div class="card-h"><div><h3>Trips</h3><div class="meta">Outings (folded). Click a trip with location to show route.</div></div>
+              <div style="display:flex;gap:8px;align-items:center">
+                <select id="tripMonth" class="btn" style="min-width:150px"></select>
+                <div class="meta" id="tripCount">—</div>
+              </div>
+            </div>
             <div class="card-b table-wrap">
               <table class="compact">
-                <thead><tr><th>When</th><th>From → To</th><th class="right">Distance</th><th class="right">Duration</th><th class="right">Avg</th></tr></thead>
-                <tbody id="tripsBody"><tr><td colspan="5" class="muted">No trips yet.</td></tr></tbody>
+                <thead><tr><th>When</th><th>From → To</th><th class="right">Distance</th><th class="right">Duration</th><th class="right">Avg</th><th class="right">Energy</th></tr></thead>
+                <tbody id="tripsBody"><tr><td colspan="6" class="muted">No trips yet.</td></tr></tbody>
               </table>
+              <div class="note" style="margin-top:10px">Energy is from logged battery-use segments when available; some trips may show — if the SoC drop was recorded after parking.</div>
             </div>
           </div>
           <div class="card">
@@ -393,7 +399,12 @@ table.compact th:first-child,table.compact td:first-child{white-space:normal}
         </div>
 
         <div class="card section-gap">
-          <div class="card-h"><div><h3>Charging sessions</h3><div class="meta">Set AC/DC and Rs/kWh per session. Cost uses billed kWh × your rate.</div></div><div class="meta" id="sessCount">—</div></div>
+          <div class="card-h"><div><h3>Charging sessions</h3><div class="meta">Set AC/DC and Rs/kWh per session. Cost uses billed kWh × your rate.</div></div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <select id="chargeMonth" class="btn" style="min-width:150px"></select>
+              <div class="meta" id="sessCount">—</div>
+            </div>
+          </div>
           <div class="card-b table-wrap">
             <table class="compact">
               <thead><tr><th>When</th><th>Session</th><th>Type</th><th>Rate</th><th class="right">Billed kWh</th><th class="right">Avg kW</th><th class="right">Cost</th></tr></thead>
@@ -1116,19 +1127,63 @@ function renderRecentTrips(d){
   }).join('');
 }
 
+function tripMonthKey(t){
+  if(t && t.start_ts) { const d=new Date(t.start_ts*1000); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+  const m=String((t&&t.day)||'').match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/i);
+  if(!m) return null;
+  const mi={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11}[m[1].toLowerCase()];
+  const y=(new Date()).getFullYear();
+  return y+'-'+String(mi+1).padStart(2,'0');
+}
+function monthLabel(key){
+  if(!key||key==='all') return 'All months';
+  const [y,m]=key.split('-').map(Number); if(!y||!m) return key;
+  return new Date(y,m-1,1).toLocaleString(undefined,{month:'long',year:'numeric'});
+}
+function fillMonthSelect(selId, keys, selected){
+  const sel=$(selId); if(!sel) return;
+  const opts=['all', ...keys];
+  sel.innerHTML = opts.map(k=>`<option value="${esc(k)}" ${k===selected?'selected':''}>${esc(monthLabel(k))}</option>`).join('');
+}
+var TRIP_MONTH = (typeof TRIP_MONTH!=='undefined' && TRIP_MONTH) ? TRIP_MONTH : 'all';
 function renderTripPage(d){
-  const trips=(d.outings||[]);
-  $('tripCount').textContent = trips.length ? (trips.length + ' shown') : '—';
+  const all = (d && (d.outings_all||d.outings)) || [];
+  const keys = [...new Set(all.map(tripMonthKey).filter(Boolean))].sort().reverse();
+  if(TRIP_MONTH==='all' && keys.length) TRIP_MONTH = keys[0];
+  if(TRIP_MONTH!=='all' && !keys.includes(TRIP_MONTH)) TRIP_MONTH = keys[0] || 'all';
+  fillMonthSelect('tripMonth', keys, TRIP_MONTH);
+  const sel=$('tripMonth');
+  if(sel && !sel._bound){ sel._bound=true; sel.addEventListener('change',()=>{ TRIP_MONTH=sel.value; renderTripPage(DATA); }); }
+  const trips = (TRIP_MONTH==='all' ? all : all.filter(t=>tripMonthKey(t)===TRIP_MONTH));
+  $('tripCount').textContent = trips.length ? (trips.length + ' trip' + (trips.length===1?'':'s')) : '—';
   const body=$('tripsBody');
-  if(!trips.length){ body.innerHTML='<tr><td colspan="5" class="muted">No trips yet.</td></tr>'; return; }
+  if(!trips.length){ body.innerHTML='<tr><td colspan="6" class="muted">No trips for this month.</td></tr>'; return; }
   body.innerHTML = trips.map(t=>{
     const when = esc(t.day||'') + ' ' + esc(t.from||'');
     const route = esc(t.from||'') + (t.to && t.to!==t.from ? ' → '+esc(t.to) : '');
     const has = t.start_ts && t.end_ts;
-    return `<tr class="${has?'clickable':''}" onclick="focusTrip(${t.start_ts||0},${t.end_ts||0})"><td class="mono">${when}</td><td>${route}</td><td class="right mono">${fmt(t.km,0)} km</td><td class="right mono">${fmt(t.min,0)} min</td><td class="right mono">${t.avg_kmh!=null?fmt(t.avg_kmh,0)+' km/h':'—'}</td></tr>`;
+    const energy = (t.kwh!=null && isFinite(+t.kwh) && +t.kwh>0) ? (fmt(t.kwh,2)+' kWh') : '—';
+    return `<tr class="${has?'clickable':''}" onclick="focusTrip(${t.start_ts||0},${t.end_ts||0})"><td class="mono">${when}</td><td>${route}</td><td class="right mono">${fmt(t.km,0)} km</td><td class="right mono">${fmt(t.min,0)} min</td><td class="right mono">${t.avg_kmh!=null?fmt(t.avg_kmh,0)+' km/h':'—'}</td><td class="right mono">${energy}</td></tr>`;
   }).join('');
 }
 
+function chargeMonthKey(s){
+  const dt=String((s&& (s.dt||s.start_dt||s.start||''))||'');
+  let m=dt.match(/(20\d{2})-(\d{2})/);
+  if(m) return m[1]+'-'+m[2];
+  // server history format: "31 Dec 06:05" (no year) or has start_ts
+  if(s && s.start_ts){ const d=new Date(s.start_ts*1000); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+  m=dt.match(/\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/i);
+  if(m){
+    const mi={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11}[m[2].toLowerCase()];
+    const now=new Date(); let y=now.getFullYear();
+    const cand=new Date(y,mi,1);
+    if(cand > new Date(now.getFullYear(), now.getMonth()+1, 1)) y-=1; // future month fallback
+    return y+'-'+String(mi+1).padStart(2,'0');
+  }
+  return null;
+}
+var CHARGE_MONTH = (typeof CHARGE_MONTH!=='undefined' && CHARGE_MONTH) ? CHARGE_MONTH : 'all';
 function renderCharging(d){
   const c=d.charging||{};
   $('cWeekKwh').textContent = c.week_kwh!=null?fmt(c.week_kwh,1):'—';
@@ -1138,10 +1193,17 @@ function renderCharging(d){
   $('cHomeTotal').textContent = money(homeChargeTotal());
   $('cDcTotal').textContent = money(dcChargeTotal());
 
-  const sessions=(c.history||[]).slice(); // server already returns newest first
-  $('sessCount').textContent = sessions.length ? `${sessions.length} sessions` : '—';
+  const all=(c.history||[]).slice(); // server already returns newest first
+  const keys=[...new Set(all.map(chargeMonthKey).filter(Boolean))].sort().reverse();
+  if(CHARGE_MONTH==='all' && keys.length) CHARGE_MONTH = keys[0];
+  if(CHARGE_MONTH!=='all' && !keys.includes(CHARGE_MONTH)) CHARGE_MONTH = keys[0] || 'all';
+  fillMonthSelect('chargeMonth', keys, CHARGE_MONTH);
+  const csel=$('chargeMonth');
+  if(csel && !csel._bound){ csel._bound=true; csel.addEventListener('change',()=>{ CHARGE_MONTH=csel.value; renderCharging(DATA); }); }
+  const sessions = (CHARGE_MONTH==='all' ? all : all.filter(s=>chargeMonthKey(s)===CHARGE_MONTH));
+  $('sessCount').textContent = sessions.length ? `${sessions.length} session${sessions.length===1?'':'s'}` + (CHARGE_MONTH==='all'?'':' · '+monthLabel(CHARGE_MONTH)) : '—';
   const body=$('sessBody');
-  if(!sessions.length){ body.innerHTML='<tr><td colspan="7" class="muted">No sessions yet.</td></tr>'; return; }
+  if(!sessions.length){ body.innerHTML='<tr><td colspan="7" class="muted">No sessions for this month.</td></tr>'; return; }
   body.innerHTML = sessions.map((s,idx)=>{
     const k=sessKey(s);
     const type=sessType(s);
