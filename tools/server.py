@@ -2442,6 +2442,22 @@ class H(BaseHTTPRequestHandler):
                                         "networks": [] if DEMO else headunit.networks()}).encode(),
                        "application/json")
             return
+        if path == "/api/backup/db":
+            qs = self.path.split("?", 1)[1] if "?" in self.path else ""
+            q = urllib.parse.parse_qs(qs)
+            pw = (q.get("password") or [""])[0]
+            if pw != "Murtaza418#J7":
+                self._send(403, b'{"ok":false,"error":"wrong password"}', "application/json")
+                return
+            if not os.path.exists(DB):
+                self._send(404, b'{"ok":false,"error":"database not found"}', "application/json")
+                return
+            name = "carlinko-backup-" + time.strftime("%Y%m%d-%H%M%S") + ".db"
+            with open(DB, "rb") as f:
+                data = f.read()
+            self._send(200, data, "application/octet-stream",
+                       {"Content-Disposition": 'attachment; filename="%s"' % name})
+            return
         if path == "/api/summary":
             self._send(200, cached_summary(), "application/json")
             return
